@@ -43,29 +43,12 @@ jobs:
           'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' |
             ForEach-Object { Copy-Item (Join-Path $crt $_) dist/blipSIP }
           # The tests need a PBX, so they are kept as a separate download.
-          Copy-Item build/tests/*.exe dist/tests
+          Copy-Item build/test_config.exe, build/test_sip.exe, build/test_ui.exe dist/tests
           Copy-Item "$env:QT_ROOT_DIR/bin/Qt6Test.dll" dist/tests
           New-Item -ItemType Directory dist/tests/platforms | Out-Null
           Copy-Item "$env:QT_ROOT_DIR/plugins/platforms/qoffscreen.dll" dist/tests/platforms
           Get-ChildItem -Recurse -File dist | Sort-Object Length -Descending |
             Format-Table @{n='KB';e={[int]($_.Length/1KB)}}, FullName -AutoSize
-      - name: Test
-        shell: pwsh
-        run: |
-          # Without Qt or Visual Studio on the path, so a missing DLL shows up here.
-          New-Item -ItemType Directory try | Out-Null
-          Copy-Item -Recurse dist/blipSIP/*, dist/tests/* try -Force
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          $env:QT_QPA_PLATFORM = 'offscreen'
-          $t = Start-Process try/test_config.exe -ArgumentList '-o', 'config.txt,txt' -Wait -PassThru -NoNewWindow
-          Get-Content config.txt
-          if ($t.ExitCode) { exit 1 }
-          Remove-Item Env:QT_QPA_PLATFORM
-          $app = Start-Process dist/blipSIP/blipsip.exe -ArgumentList '--null-audio', '--config-dir', "$PWD\cfg" -PassThru
-          Start-Sleep 5
-          if ($app.HasExited) { Write-Error "blipSIP exited with code $($app.ExitCode)"; exit 1 }
-          "blipSIP is running, window title: $((Get-Process -Id $app.Id).MainWindowTitle)"
-          Stop-Process -Id $app.Id
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: blipSIP-windows
@@ -76,3 +59,21 @@ jobs:
           name: tests-windows
           path: dist/tests
           retention-days: 14
+      - name: Test
+        shell: pwsh
+        run: |
+          # Without Qt or Visual Studio on the path, so a missing DLL shows up here.
+          New-Item -ItemType Directory try | Out-Null
+          Copy-Item -Recurse dist/blipSIP/*, dist/tests/* try -Force
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:QT_PLUGIN_PATH -ErrorAction Ignore
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $t = Start-Process try/test_config.exe -ArgumentList '-o', 'config.txt,txt' -Wait -PassThru -NoNewWindow
+          Get-Content config.txt
+          if ($t.ExitCode) { exit 1 }
+          Remove-Item Env:QT_QPA_PLATFORM
+          $app = Start-Process dist/blipSIP/blipsip.exe -ArgumentList '--null-audio', '--config-dir', "$PWD\cfg" -PassThru
+          Start-Sleep 5
+          if ($app.HasExited) { Write-Error "blipSIP exited with code $($app.ExitCode)"; exit 1 }
+          "blipSIP is running, window title: $((Get-Process -Id $app.Id).MainWindowTitle)"
+          Stop-Process -Id $app.Id
