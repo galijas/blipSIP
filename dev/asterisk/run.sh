@@ -18,6 +18,12 @@ case "${1:-fg}" in
 esac
 
 modules="$(ls -d /usr/lib/*/asterisk/modules /usr/lib/asterisk/modules 2>/dev/null | head -1 || true)"
+if [ "${1:-fg}" != reload ] && "$asterisk" -C "$conf" -rx "core show version" >/dev/null 2>&1; then
+  echo "Already running. To restart it: $0 stop, then start again."
+  grep -h -A3 '^\[udp-windows\]' "$run/etc/pjsip.conf" | sed -n 's/^bind=\(.*\):5060/Phones on Windows can use the address \1/p'
+  exit 0
+fi
+
 # WSL's own address. In WSL's default (NAT) network mode only this PC can reach it.
 windows_ip=
 if [ "${2:-}" = --windows ]; then
