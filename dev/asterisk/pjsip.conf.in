@@ -32,7 +32,7 @@ media_encryption_optimistic=yes
 
 [login](!)
 type=auth
-auth_type=digest
+auth_type=userpass
 
 [single](!)
 type=aor
