@@ -34,6 +34,10 @@ cmake --build build
 
 The first build downloads and compiles PJSIP. Run `blipsip --help` for options such as `--verbose`, which prints the SIP messages.
 
+## Build on Windows
+
+GitHub Actions does it: **Actions > Build > Run workflow**, then download `blipSIP-windows` from the finished run. The steps are in [build.yml](.github/workflows/build.yml).
+
 ## CSV format
 
 The first row holds the column names, in any order. Only `address` and `username` are required. The separator can be `,` or `;`.
@@ -63,6 +67,8 @@ dev/asterisk/run.sh start    # stop with: dev/asterisk/run.sh stop
 ```
 
 Extensions 1001-1030 have the secret `test<extension>`, for example `test1001`. Import `dev/asterisk/phones.csv` to add 20 of them. Numbers to dial: `600` echo test, `601` steady tone, `602` reads four keypad digits, `603` always busy.
+
+To use it from blipSIP on the Windows PC that hosts your WSL, start it with `dev/asterisk/run.sh start --windows`. It prints the address to use, and the path of a matching CSV to import.
 
 With it running, run the tests. They use their own extensions, so blipSIP can stay open:
 

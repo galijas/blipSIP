@@ -2,6 +2,7 @@
 #include "Phone.h"
 #include "SipEngine.h"
 
+#include <algorithm>
 
 PhoneManager::PhoneManager(SipEngine *engine, const QString &configDir, QObject *parent)
     : QObject(parent), m_engine(engine), m_store(configDir)

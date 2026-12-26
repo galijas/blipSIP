@@ -1,0 +1,78 @@
+name: Build
+
+# On demand (Actions tab > Build > Run workflow), for version tags, and for ci/ branches.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: ['ci/**']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: '6.10.3'
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DOPENSSL_ROOT_DIR=C:/Program Files/OpenSSL"
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory dist/blipSIP, dist/tests | Out-Null
+          Copy-Item build/blipsip.exe, LICENSE, README.md dist/blipSIP
+          windeployqt --release --no-translations --no-opengl-sw --no-system-d3d-compiler `
+            --no-system-dxc-compiler --no-compiler-runtime `
+            --skip-plugin-types tls,networkinformation,generic,imageformats dist/blipSIP/blipsip.exe
+          if ($LASTEXITCODE) { exit 1 }
+          $crt = Get-ChildItem "$env:VCToolsRedistDir/x64/Microsoft.VC*.CRT" | Select-Object -First 1
+          'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' |
+            ForEach-Object { Copy-Item (Join-Path $crt $_) dist/blipSIP }
+          # The tests need a PBX, so they are kept as a separate download.
+          Copy-Item build/tests/*.exe dist/tests
+          Copy-Item "$env:QT_ROOT_DIR/bin/Qt6Test.dll" dist/tests
+          New-Item -ItemType Directory dist/tests/platforms | Out-Null
+          Copy-Item "$env:QT_ROOT_DIR/plugins/platforms/qoffscreen.dll" dist/tests/platforms
+          Get-ChildItem -Recurse -File dist | Sort-Object Length -Descending |
+            Format-Table @{n='KB';e={[int]($_.Length/1KB)}}, FullName -AutoSize
+      - name: Test
+        shell: pwsh
+        run: |
+          # Without Qt or Visual Studio on the path, so a missing DLL shows up here.
+          New-Item -ItemType Directory try | Out-Null
+          Copy-Item -Recurse dist/blipSIP/*, dist/tests/* try -Force
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $t = Start-Process try/test_config.exe -ArgumentList '-o', 'config.txt,txt' -Wait -PassThru -NoNewWindow
+          Get-Content config.txt
+          if ($t.ExitCode) { exit 1 }
+          Remove-Item Env:QT_QPA_PLATFORM
+          $app = Start-Process dist/blipSIP/blipsip.exe -ArgumentList '--null-audio', '--config-dir', "$PWD\cfg" -PassThru
+          Start-Sleep 5
+          if ($app.HasExited) { Write-Error "blipSIP exited with code $($app.ExitCode)"; exit 1 }
+          "blipSIP is running, window title: $((Get-Process -Id $app.Id).MainWindowTitle)"
+          Stop-Process -Id $app.Id
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blipSIP-windows
+          path: dist/blipSIP
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-windows
+          path: dist/tests
+          retention-days: 14

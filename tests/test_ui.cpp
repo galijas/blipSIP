@@ -67,6 +67,7 @@ private Q_SLOTS:
 
     void wholeSession()
     {
+        const QString pbx = qEnvironmentVariable("BLIP_PBX", "127.0.0.1");
         QTemporaryDir dir;
         QFile f(dir.filePath("blipsip.json"));
         QVERIFY(f.open(QIODevice::WriteOnly));
@@ -88,8 +89,8 @@ private Q_SLOTS:
         QVERIFY(csv.open(QIODevice::WriteOnly));
         csv.write("display_name,address,port,username,secret,transport\n");
         for (int i = 1121; i <= 1127; ++i)
-            csv.write(QString("Desk %1,127.0.0.1,5060,%1,test%1,udp\n").arg(i).toUtf8());
-        csv.write("A very long display name with a wrong secret,127.0.0.1,,1128,bad,tcp\n");
+            csv.write(QString("Desk %1,%2,5060,%1,test%1,udp\n").arg(i).arg(pbx).toUtf8());
+        csv.write(QString("A very long display name with a wrong secret,%1,,1128,bad,tcp\n").arg(pbx).toUtf8());
         csv.write("Broken,127.0.0.1,abc,1129,x,sctp\n");
         csv.close();
         ImportDialog import(&m, &w);
@@ -195,7 +196,7 @@ private Q_SLOTS:
         QVERIFY(list->topLevelItemCount() > 4 && list->topLevelItemCount() < all);
         for (QTreeWidgetItem *item : list->findItems("INVITE", Qt::MatchExactly, 3))
             list->setCurrentItem(item);
-        QVERIFY(log->findChild<QPlainTextEdit *>()->toPlainText().contains("INVITE sip:601@127.0.0.1"));
+        QVERIFY(log->findChild<QPlainTextEdit *>()->toPlainText().contains("INVITE sip:601@" + pbx));
         shot(log, "7-log");
         log->close();
 

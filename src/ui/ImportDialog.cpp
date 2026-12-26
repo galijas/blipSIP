@@ -3,6 +3,7 @@
 #include "Phone.h"
 #include "PhoneManager.h"
 
+#include <algorithm>
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QDir>

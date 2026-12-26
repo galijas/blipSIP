@@ -25,6 +25,13 @@ foreach(opt
   set(${opt} OFF CACHE BOOL "" FORCE)
 endforeach()
 
+# Always OpenSSL: with PJSIP's other TLS backends, SRTP keys come from a weak
+# random number generator.
+set(PJLIB_WITH_SSL openssl CACHE STRING "" FORCE)
+if(WIN32)
+  set(OPENSSL_USE_STATIC_LIBS ON)
+endif()
+
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set(PJLIB_WITH_IOQUEUE epoll CACHE STRING "" FORCE)
 endif()

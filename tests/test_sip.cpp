@@ -19,7 +19,11 @@ using Reg = Phone::RegState;
 static QString asterisk(const QStringList &command)
 {
     QProcess p;
+#ifdef Q_OS_WIN // Asterisk runs in WSL
+    p.start("wsl.exe", QStringList{"-e", qEnvironmentVariable("BLIP_ASTERISK_SH"), "cli"} + command);
+#else
     p.start(ASTERISK_SH, QStringList{"cli"} + command);
+#endif
     p.waitForFinished();
     return QString::fromUtf8(p.readAllStandardOutput());
 }
@@ -27,7 +31,7 @@ static QString asterisk(const QStringList &command)
 static PhoneConfig account(int ext, Transport t = Transport::Udp)
 {
     PhoneConfig c = PhoneConfig::create();
-    c.address = "127.0.0.1";
+    c.address = qEnvironmentVariable("BLIP_PBX", "127.0.0.1");
     c.username = QString::number(ext);
     c.secret = "test" + c.username;
     c.transport = t;

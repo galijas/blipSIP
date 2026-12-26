@@ -12,7 +12,7 @@ option(BLIPSIP_TESTS "Build the tests" ON)
 include(cmake/pjsip.cmake)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg Network)
-find_package(Qt6Keychain REQUIRED)
+include(cmake/qtkeychain.cmake)
 qt_standard_project_setup()
 
 qt_add_library(blipcore STATIC
@@ -37,11 +37,18 @@ target_include_directories(blipcore PUBLIC src)
 target_compile_definitions(blipcore PUBLIC
   QT_NO_KEYWORDS BLIPSIP_MAX_PHONES=${BLIPSIP_MAX_PHONES} BLIPSIP_VERSION="${PROJECT_VERSION}")
 target_link_libraries(blipcore PUBLIC Qt6::Widgets Qt6::Svg Qt6::Network Qt6Keychain::Qt6Keychain Pj::pjsua2)
+if(WIN32)
+  target_compile_definitions(blipcore PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
 if(NOT MSVC)
   target_compile_options(blipcore PRIVATE -Wall -Wextra)
 endif()
 
 qt_add_executable(blipsip WIN32 src/main.cpp)
+if(WIN32)
+  configure_file(res/blipsip.rc.in ${CMAKE_BINARY_DIR}/blipsip.rc @ONLY)
+  target_sources(blipsip PRIVATE ${CMAKE_BINARY_DIR}/blipsip.rc)
+endif()
 target_link_libraries(blipsip PRIVATE blipcore)
 
 install(TARGETS blipsip RUNTIME DESTINATION bin)
