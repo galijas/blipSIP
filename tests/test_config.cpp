@@ -100,8 +100,10 @@ private Q_SLOTS:
         a.plainTextSecrets = true;
         QVERIFY(ConfigStore(dir.path()).save(a, &error));
         QCOMPARE(ConfigStore(dir.path()).load(&error).phones[0].secret, QString("change-me"));
+#ifndef Q_OS_WIN // Qt doesn't report Windows' access lists; the settings folder is private to the user there
         QCOMPARE(QFile::permissions(dir.filePath("blipsip.json")) & (QFile::ReadGroup | QFile::ReadOther),
                  QFile::Permissions());
+#endif
         QVERIFY(error.isEmpty());
     }
     void damagedFileIsKept()
