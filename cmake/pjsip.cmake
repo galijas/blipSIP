@@ -30,6 +30,7 @@ endforeach()
 set(PJLIB_WITH_SSL openssl CACHE STRING "" FORCE)
 if(WIN32)
   set(OPENSSL_USE_STATIC_LIBS ON)
+  add_compile_definitions(PJ_AUTO_LINK_SSL_LIBS=0) # CMake names the libraries
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
