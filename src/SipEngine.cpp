@@ -94,6 +94,11 @@ bool SipEngine::start(const Options &options, QString *error)
         cfg.uaConfig.userAgent = "blipSIP/" BLIPSIP_VERSION;
         cfg.uaConfig.stunIgnoreFailure = true;
         cfg.medConfig.clockRate = 8000; // G.711
+        // The same microphone processing as Chrome. PJSIP's default canceller turns the
+        // microphone down by about 6 dB whenever the other side can be heard.
+        cfg.medConfig.ecOptions = PJMEDIA_ECHO_WEBRTC_AEC3 | PJMEDIA_ECHO_USE_GAIN_CONTROLLER
+            | PJMEDIA_ECHO_USE_NOISE_SUPPRESSOR;
+        cfg.medConfig.sndClockRate = 16000; // the lowest rate it supports; calls stay at 8000
         cfg.medConfig.noVad = true;     // keep RTP flowing, PBXs drop silent calls
         m_ep->libInit(cfg);
         pjsua_var.ua_cfg.cb.on_acc_find_for_incoming = &findAccountForIncoming;
