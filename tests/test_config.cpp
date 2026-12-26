@@ -1,9 +1,11 @@
 #include "ConfigStore.h"
 #include "CsvImport.h"
+#include "SingleInstance.h"
 
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QSignalSpy>
 #include <QTest>
 
 class TestConfig : public QObject {
@@ -43,6 +45,42 @@ private Q_SLOTS:
         QVERIFY(!parsePhonesCsv("1001,secret\n1002,secret").errors.isEmpty());
         QVERIFY(!parsePhonesCsv("address,username\n").errors.isEmpty());
         QVERIFY(parsePhonesCsv("address,username\n\"open quote,1").phones.isEmpty());
+    }
+    void basicColumnsAreEnough()
+    {
+        const CsvResult r = parsePhonesCsv("address,username,secret\npbx.local,1001,s1\npbx.local,1002,s2\n");
+        QCOMPARE(r.errors, QStringList());
+        QCOMPARE(r.phones.size(), 2);
+        QVERIFY(r.phones[1].transport == Transport::Udp);
+        QCOMPARE(r.phones[1].registerExpiry, 300);
+    }
+    void exportImportsBackUnchanged()
+    {
+        QList<PhoneConfig> phones = parsePhonesCsv(csvTemplate()).phones;
+        phones[0].displayName = QString::fromUtf8("Žana \"Z\", desk; 1");
+        phones[0].secret = " spaces, \"quotes\"; ";
+        phones[1].dtmf = DtmfMode::SipInfo;
+        phones[2].stunServer = "stun.example.com:3478";
+        const CsvResult r = parsePhonesCsv(phonesToCsv(phones, true));
+        QCOMPARE(r.errors, QStringList());
+        QCOMPARE(r.phones.size(), 3);
+        for (int i = 0; i < 3; ++i) {
+            QVERIFY(r.phones[i].sameAccount(phones[i]));
+            QVERIFY(r.phones[i].dtmf == phones[i].dtmf);
+            QCOMPARE(r.phones[i].autoAnswer, phones[i].autoAnswer);
+        }
+        QVERIFY(!phonesToCsv(phones, false).contains("change-me"));
+        QVERIFY(!phonesToCsv(phones, false).contains("quotes"));
+    }
+    void onlyOneCopy()
+    {
+        QTemporaryDir dir, other;
+        SingleInstance first(dir.path()), second(dir.path()), elsewhere(other.path());
+        QSignalSpy asked(&first, &SingleInstance::activationRequested);
+        QVERIFY(first.acquire());
+        QVERIFY(!second.acquire());
+        QTRY_COMPARE(asked.size(), 1);
+        QVERIFY(elsewhere.acquire()); // different settings folder, so no conflict
     }
     void saveAndLoad()
     {

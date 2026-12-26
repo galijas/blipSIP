@@ -219,6 +219,8 @@ void Phone::beginShutdown()
 
 void Phone::setReg(RegState state, const QString &text)
 {
+    if (state == RegState::Failed && (m_reg != state || m_regText != text))
+        m_engine->log()->note(this, "Offline: " + text);
     m_reg = state;
     m_regText = text;
     if (!m_closing)
@@ -428,6 +430,8 @@ void Phone::endCall(const QString &message)
     m_lastCallText = message;
     if (m_closing)
         return;
+    if (!message.isEmpty())
+        m_engine->log()->note(this, message == "Call ended" ? message : "Call failed: " + message);
     // Not from inside the call's own callback.
     QTimer::singleShot(0, this, [this] { m_finished.clear(); });
     QTimer::singleShot(4000, this, [this, serial = ++m_lastCallSerial] {

@@ -2,7 +2,7 @@
 #include <QColor>
 #include <QIcon>
 
-enum class Icon { Gear, Plus, ThreePlus, SinglePhone, ManyPhones, Mic, MicOff, Speaker, SpeakerOff, Call, HangUp, Close, Trash };
+enum class Icon { Gear, Plus, ThreePlus, SinglePhone, ManyPhones, Mic, MicOff, Speaker, SpeakerOff, Call, HangUp, Close, More };
 
 QIcon icon(Icon which, const QColor &color);
 QIcon appIcon();

@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -330,6 +331,67 @@ private Q_SLOTS:
         again.load();
         QCOMPARE(again.phones().size(), BLIPSIP_MAX_PHONES);
         QCOMPARE(again.phones()[0]->config().secret, QString("test1101"));
+    }
+
+    void sipLog()
+    {
+        PhoneConfig ca = account(2001, Transport::Tls), cb = account(2002);
+        ca.srtp = SrtpMode::Required;
+        ca.displayName = "Logged";
+        Phone *a = online(ca), *b = online(cb);
+        QVERIFY(a && b);
+        QVERIFY(a->dial("600"));
+        QTRY_VERIFY(a->hasMedia());
+        a->hangup();
+        QTRY_COMPARE(a->callState(), Call::Idle);
+        QStringList seen, secrets;
+        for (const LogEntry &e : engine->log()->entries()) {
+            QVERIFY2(!e.phoneId.isEmpty(), qPrintable(e.text)); // everything is matched to a phone
+            if (e.phoneId == ca.id) {
+                QCOMPARE(e.phoneName, QString("Logged"));
+                seen << e.summary;
+            }
+            static const QRegularExpression leak("response=\"[^\\[]|inline:[^\\[]");
+            QVERIFY2(!e.text.contains(leak), qPrintable(e.text));
+            secrets << e.text;
+        }
+        for (const char *s : {"REGISTER", "200 OK (REGISTER)", "INVITE", "200 OK (INVITE)", "ACK", "BYE", "Call ended"})
+            QVERIFY2(seen.contains(s), s);
+        QVERIFY(secrets.join(' ').contains("response=\"[hidden]")); // the check above did look at something
+        QVERIFY(secrets.join(' ').contains("inline:[hidden]"));
+    }
+
+    void callFromAll()
+    {
+        QTemporaryDir dir;
+        QFile f(dir.filePath("blipsip.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("{\"plainTextSecrets\":true,\"multiMode\":true}");
+        f.close();
+        PhoneManager m(engine, dir.path());
+        m.load();
+        QList<PhoneConfig> configs;
+        for (int i = 2001; i <= 2010; ++i)
+            configs << account(i);
+        configs[9].secret = "wrong"; // stays offline
+        m.addPhones(configs);
+        QTRY_COMPARE_WITH_TIMEOUT(m.readyToCall("600").size(), 9, 8000);
+        QCOMPARE(m.readyToCall("2003").size(), 8); // not from itself
+        auto calls = [&] { int n = 0; for (Phone *p : m.phones()) n += p->inCall(); return n; };
+        QVERIFY(m.phones()[0]->dial("601")); // busy, so left alone
+        m.callFromAll("600", 20);
+        QTRY_COMPARE(calls(), 9);
+        QCOMPARE(m.phones()[0]->peer(), QString("601"));
+        QTRY_COMPARE(m.phones()[8]->callState(), Call::Connected);
+        m.hangUpAll();
+        QTRY_COMPARE(calls(), 0);
+        QVERIFY(!m.hasCalls());
+        m.callFromAll("600", 300);
+        QTest::qWait(400);
+        m.hangUpAll(); // stops the ones that haven't started
+        QTRY_COMPARE(calls(), 0);
+        QTest::qWait(700);
+        QCOMPARE(calls(), 0);
     }
 
     void manyPhones()

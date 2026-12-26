@@ -13,3 +13,6 @@ struct CsvResult {
 CsvResult parsePhonesCsv(const QString &text);
 
 QString csvTemplate();
+
+// Same format, so the result can be imported again. Without secrets the column is left empty.
+QString phonesToCsv(const QList<PhoneConfig> &phones, bool includeSecrets);

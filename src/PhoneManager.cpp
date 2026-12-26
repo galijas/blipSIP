@@ -2,12 +2,12 @@
 #include "Phone.h"
 #include "SipEngine.h"
 
-#include <QPointer>
 
 PhoneManager::PhoneManager(SipEngine *engine, const QString &configDir, QObject *parent)
     : QObject(parent), m_engine(engine), m_store(configDir)
 {
     connect(engine, &SipEngine::selectedChanged, this, &PhoneManager::selectedChanged);
+    connect(&m_callTimer, &QTimer::timeout, this, &PhoneManager::callNext);
 }
 
 void PhoneManager::load()
@@ -76,6 +76,7 @@ void PhoneManager::setMultiMode(bool on)
     if (m_multiMode == on)
         return;
     m_multiMode = on;
+    m_callQueue.clear();
     applyEnabled();
     save();
     Q_EMIT phonesChanged();
@@ -170,8 +171,56 @@ void PhoneManager::removePhone(Phone *phone)
     phone->deleteLater();
 }
 
+QList<Phone *> PhoneManager::readyToCall(const QString &number) const
+{
+    QList<Phone *> ready;
+    for (Phone *p : m_phones)
+        if (p->isRegistered() && !p->inCall() && p->config().username != number)
+            ready << p;
+    return ready;
+}
+
+void PhoneManager::callFromAll(const QString &number, int delayMs)
+{
+    m_callNumber = number;
+    m_callQueue.clear();
+    for (Phone *p : readyToCall(number))
+        m_callQueue << p;
+    m_callTimer.start(delayMs);
+    callNext();
+}
+
+void PhoneManager::callNext()
+{
+    // Phones may have been removed, or got a call, since the list was made.
+    while (!m_callQueue.isEmpty()) {
+        const QPointer<Phone> p = m_callQueue.takeFirst();
+        if (p && m_phones.contains(p) && p->isRegistered() && !p->inCall()) {
+            p->dial(m_callNumber);
+            break;
+        }
+    }
+    if (m_callQueue.isEmpty())
+        m_callTimer.stop();
+}
+
+void PhoneManager::hangUpAll()
+{
+    m_callQueue.clear();
+    m_callTimer.stop();
+    for (Phone *p : m_phones)
+        p->hangup();
+}
+
+bool PhoneManager::hasCalls() const
+{
+    return !m_callQueue.isEmpty()
+        || std::any_of(m_phones.begin(), m_phones.end(), [](const Phone *p) { return p->inCall(); });
+}
+
 void PhoneManager::removeAll()
 {
+    m_callQueue.clear();
     const QList<Phone *> removed = m_phones;
     m_phones.clear();
     m_waitingForSecret.clear();

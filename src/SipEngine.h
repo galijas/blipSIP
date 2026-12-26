@@ -1,5 +1,6 @@
 #pragma once
 #include "PhoneConfig.h"
+#include "SipLog.h"
 
 #include <QHash>
 #include <QList>
@@ -41,7 +42,11 @@ public:
     bool start(const Options &options, QString *error);
     // Unregisters everything, waiting a moment for the servers to reply.
     void shutdown();
+    static QString pjsipVersion();
     bool isRunning() const { return m_running; }
+
+    SipLog *log() { return &m_log; }
+    void logMessage(bool sent, const QString &peer, const QByteArray &raw);
 
     QList<AudioDevice> audioDevices(bool rescan);
 
@@ -72,6 +77,7 @@ private:
 
     std::unique_ptr<pj::Endpoint> m_ep;
     Options m_options;
+    SipLog m_log;
     bool m_running = false;
     bool m_shuttingDown = false;
     bool m_audioUpdatePending = false;

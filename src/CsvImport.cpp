@@ -15,12 +15,17 @@ QList<Row> splitCsv(const QString &text, QChar sep)
     QList<Row> rows;
     Row row{1, {}};
     QString cell;
-    bool quoted = false;
+    bool quoted = false;    // inside quotes now
+    bool wasQuoted = false; // this cell was quoted, so its spaces are intentional
     int line = 1;
 
-    auto endRow = [&] {
-        row.cells << cell.trimmed();
+    auto endCell = [&] {
+        row.cells << (wasQuoted ? cell : cell.trimmed());
         cell.clear();
+        wasQuoted = false;
+    };
+    auto endRow = [&] {
+        endCell();
         if (!row.cells.join(QString()).isEmpty())
             rows << row;
         row = {line, {}};
@@ -36,13 +41,12 @@ QList<Row> splitCsv(const QString &text, QChar sep)
             else quoted = false;
         } else if (c == '"' && cell.trimmed().isEmpty()) {
             cell.clear();
-            quoted = true;
+            quoted = wasQuoted = true;
         } else if (c == sep) {
-            row.cells << cell.trimmed();
-            cell.clear();
+            endCell();
         } else if (c == '\n') {
             endRow();
-        } else if (c != '\r') {
+        } else if (c != '\r' && !(wasQuoted && c.isSpace())) {
             cell += c;
         }
     }
@@ -65,6 +69,10 @@ QString normalized(QString header)
 const QStringList kColumns{"displayname", "address", "port", "username", "secret", "transport",
                            "authusername", "outboundproxy", "registerexpiry", "stunserver",
                            "srtp", "dtmf", "autoanswer"};
+
+const QString kHeader = QStringLiteral(
+    "display_name,address,port,username,secret,transport,auth_username,outbound_proxy,"
+    "register_expiry,stun_server,srtp,dtmf,auto_answer\r\n");
 
 bool parseBool(const QString &text, bool &out)
 {
@@ -171,10 +179,28 @@ CsvResult parsePhonesCsv(const QString &input)
 
 QString csvTemplate()
 {
-    return QStringLiteral(
-        "display_name,address,port,username,secret,transport,auth_username,outbound_proxy,"
-        "register_expiry,stun_server,srtp,dtmf,auto_answer\r\n"
+    return kHeader + QStringLiteral(
         "Reception,pbx.example.com,5060,1001,change-me,udp,,,300,,off,rfc2833,no\r\n"
         "Warehouse,pbx.example.com,5061,1002,change-me,tls,,,300,,required,rfc2833,yes\r\n"
         "Minimal example,192.168.1.10,,1003,change-me,,,,,,,,\r\n");
+}
+
+QString phonesToCsv(const QList<PhoneConfig> &phones, bool includeSecrets)
+{
+    auto quote = [](QString v) {
+        const bool needed = v.contains(',') || v.contains(';') || v.contains('"') || v.contains('\n')
+            || v.contains('\r') || v != v.trimmed();
+        return needed ? '"' + v.replace('"', "\"\"") + '"' : v;
+    };
+    QString out = QChar(0xFEFF) + kHeader; // the mark makes Excel read it as UTF-8
+    for (const PhoneConfig &c : phones) {
+        QStringList cells{c.displayName, c.address, c.port ? QString::number(c.port) : QString(), c.username,
+                          includeSecrets ? c.secret : QString(), toString(c.transport), c.authUsername,
+                          c.outboundProxy, QString::number(c.registerExpiry), c.stunServer, toString(c.srtp),
+                          toString(c.dtmf), c.autoAnswer ? QString("yes") : QString("no")};
+        for (QString &cell : cells)
+            cell = quote(cell);
+        out += cells.join(',') + "\r\n";
+    }
+    return out;
 }

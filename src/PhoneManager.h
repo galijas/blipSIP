@@ -3,7 +3,9 @@
 #include "SecretStore.h"
 
 #include <QObject>
+#include <QPointer>
 #include <QSet>
+#include <QTimer>
 
 class Phone;
 class SipEngine;
@@ -32,6 +34,12 @@ public:
     AddResult addPhones(const QList<PhoneConfig> &configs);
     void removePhone(Phone *phone);
     void removeAll(); // leaves one phone that isn't set up
+    // Phones that are online and free, without the one whose own number this is.
+    QList<Phone *> readyToCall(const QString &number) const;
+    void callFromAll(const QString &number, int delayMs);
+    void hangUpAll(); // also stops callFromAll()
+    bool hasCalls() const;
+
     void updatePhone(Phone *phone, const PhoneConfig &config);
 
     // Call after the user agrees to it, in response to keychainUnavailable().
@@ -45,6 +53,7 @@ Q_SIGNALS:
 
 private:
     Phone *create(const PhoneConfig &config);
+    void callNext();
     void applyEnabled();
     void save();
     void writeSecret(Phone *phone);
@@ -54,6 +63,9 @@ private:
     SecretStore m_secrets;
     QList<Phone *> m_phones;
     QSet<Phone *> m_waitingForSecret;
+    QList<QPointer<Phone>> m_callQueue;
+    QString m_callNumber;
+    QTimer m_callTimer;
     bool m_multiMode = false;
     bool m_plainText = false;
     bool m_keychainReported = false;

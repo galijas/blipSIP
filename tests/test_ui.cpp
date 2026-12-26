@@ -3,19 +3,25 @@
 #include "Phone.h"
 #include "PhoneManager.h"
 #include "SipEngine.h"
+#include "ui/CallAllDialog.h"
 #include "ui/ImportDialog.h"
+#include "ui/LogWindow.h"
 #include "ui/MainWindow.h"
 #include "ui/PhoneCard.h"
 #include "ui/SettingsDialog.h"
 
+#include <QComboBox>
 #include <QFile>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QToolButton>
+#include <QTreeWidget>
 
 using Call = Phone::CallState;
 
@@ -149,10 +155,11 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(p[0]->isRegistered(), 8000);
         QVERIFY(p[0]->dial("601"));
         QTRY_VERIFY(p[0]->hasMedia());
-        QToolButton *trash = nullptr;
-        for (QToolButton *b : w.findChildren<QToolButton *>())
-            if (b->toolTip() == "Remove all phones")
-                trash = b;
+        QHash<QString, QAction *> menu;
+        for (QMenu *x : w.findChildren<QMenu *>())
+            for (QAction *action : x->actions())
+                menu[action->text()] = action;
+        QAction *trash = menu.value("Remove all phones…");
         QVERIFY(trash && trash->isVisible() && trash->isEnabled());
         auto answerWith = [&](const QString &label) {
             QTimer::singleShot(100, &w, [label] {
@@ -164,8 +171,48 @@ private Q_SLOTS:
                         return b->click();
                 box->reject();
             });
-            QTest::mouseClick(trash, Qt::LeftButton);
+            trash->trigger();
         };
+        menu["SIP log"]->trigger();
+        auto *log = w.findChild<LogWindow *>();
+        QVERIFY(log && log->isVisible());
+        auto *list = log->findChild<QTreeWidget *>();
+        const int all = list->topLevelItemCount();
+        QVERIFY(all > 20);
+        auto *filter = log->findChild<QComboBox *>();
+        filter->setCurrentIndex(filter->findData(p[0]->config().id));
+        QVERIFY(list->topLevelItemCount() > 4 && list->topLevelItemCount() < all);
+        for (QTreeWidgetItem *item : list->findItems("INVITE", Qt::MatchExactly, 3))
+            list->setCurrentItem(item);
+        QVERIFY(log->findChild<QPlainTextEdit *>()->toPlainText().contains("INVITE sip:601@127.0.0.1"));
+        shot(log, "7-log");
+        log->close();
+
+        CallAllDialog callAll(&m, "600", &w);
+        callAll.show();
+        QTest::qWait(20);
+        shot(&callAll, "8-call-all");
+        callAll.close();
+
+        const QString out = dir.filePath("export.csv");
+        QVERIFY(import.exportFile(out, false));
+        QFile exported(out);
+        QVERIFY(exported.open(QIODevice::ReadOnly));
+        const QByteArray csvText = exported.readAll();
+        QVERIFY(csvText.contains("Desk 1121") && !csvText.contains("test112"));
+        import.show();
+        QTest::qWait(20);
+        shot(&import, "9-export");
+        import.close();
+
+        QTimer::singleShot(100, &w, [] {
+            if (QWidget *about = QApplication::activeModalWidget()) {
+                shot(about, "10-about");
+                about->close();
+            }
+        });
+        menu["About blipSIP"]->trigger();
+
         answerWith("Cancel");
         QCOMPARE(m.phones().size(), 7);
         shot(&w, "6-before-remove-all");

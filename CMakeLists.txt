@@ -11,7 +11,7 @@ option(BLIPSIP_TESTS "Build the tests" ON)
 
 include(cmake/pjsip.cmake)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg Network)
 find_package(Qt6Keychain REQUIRED)
 qt_standard_project_setup()
 
@@ -20,6 +20,8 @@ qt_add_library(blipcore STATIC
   src/CsvImport.h src/CsvImport.cpp
   src/ConfigStore.h src/ConfigStore.cpp
   src/SecretStore.h src/SecretStore.cpp
+  src/SipLog.h src/SipLog.cpp
+  src/SingleInstance.h src/SingleInstance.cpp
   src/SipEngine.h src/SipEngine.cpp
   src/Phone.h src/Phone.cpp
   src/PhoneManager.h src/PhoneManager.cpp
@@ -27,12 +29,14 @@ qt_add_library(blipcore STATIC
   src/ui/FlowLayout.h src/ui/FlowLayout.cpp
   src/ui/PhoneCard.h src/ui/PhoneCard.cpp
   src/ui/SettingsDialog.h src/ui/SettingsDialog.cpp
+  src/ui/CallAllDialog.h src/ui/CallAllDialog.cpp
+  src/ui/LogWindow.h src/ui/LogWindow.cpp
   src/ui/ImportDialog.h src/ui/ImportDialog.cpp
   src/ui/MainWindow.h src/ui/MainWindow.cpp)
 target_include_directories(blipcore PUBLIC src)
 target_compile_definitions(blipcore PUBLIC
   QT_NO_KEYWORDS BLIPSIP_MAX_PHONES=${BLIPSIP_MAX_PHONES} BLIPSIP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(blipcore PUBLIC Qt6::Widgets Qt6::Svg Qt6Keychain::Qt6Keychain Pj::pjsua2)
+target_link_libraries(blipcore PUBLIC Qt6::Widgets Qt6::Svg Qt6::Network Qt6Keychain::Qt6Keychain Pj::pjsua2)
 if(NOT MSVC)
   target_compile_options(blipcore PRIVATE -Wall -Wextra)
 endif()

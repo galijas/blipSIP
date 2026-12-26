@@ -1,4 +1,5 @@
 #include "PhoneManager.h"
+#include "SingleInstance.h"
 #include "SipEngine.h"
 #include "ui/Icons.h"
 #include "ui/MainWindow.h"
@@ -27,6 +28,10 @@ int main(int argc, char **argv)
     args.addOptions({configDir, nullAudio, verbose});
     args.process(app);
 
+    SingleInstance instance(args.value(configDir));
+    if (!instance.acquire())
+        return 0; // the running copy comes to the front instead
+
     SipEngine engine;
     QString error;
     if (!engine.start({args.isSet(nullAudio), args.isSet(verbose)}, &error)) {
@@ -36,6 +41,7 @@ int main(int argc, char **argv)
 
     PhoneManager manager(&engine, args.value(configDir));
     MainWindow window(&manager);
+    QObject::connect(&instance, &SingleInstance::activationRequested, &window, &MainWindow::comeForward);
     manager.load();
     window.show();
     const int result = app.exec();

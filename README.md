@@ -3,7 +3,9 @@
 Lightweight cross-platform SIP softphone for testing. Run a single phone or many side by side, with bulk setup via CSV.
 
 - **Single or multiple phones** in one window, each with its own account and sound devices
-- **CSV import** to add many phones at once (up to 128), and one button to remove them all
+- **CSV import** to add many phones at once (up to 128), and export to move them to another PC
+- **SIP log** per phone, to see why a call or registration failed
+- **Call from all** and **hang up all**, for load testing a PBX
 - **Status light** per phone: green = online, red = busy (ringing or in a call), grey = offline. Hover over it to see why.
 - **G.711** (PCMU and PCMA) over UDP, TCP or TLS, with optional SRTP
 - Microphone and speaker mute, keypad tones (RFC 2833 or SIP INFO), auto-answer
@@ -15,6 +17,8 @@ Built with C++17, Qt 6 Widgets and [PJSIP](https://www.pjsip.org/) 2.18. Linux w
 - Several phones can be in calls at once, but only the **selected** one (blue border) uses your microphone and speakers. Click a phone to move the audio to it.
 - In single mode only the selected phone is shown and registered. The others are kept for when you switch back.
 - Secrets are stored in the system keychain. If there isn't one, blipSIP asks before saving them as plain text.
+- Only one copy runs per settings folder. For a second one, use `--config-dir <dir>`.
+- The SIP log hides password hashes and encryption keys, but not phone numbers or addresses.
 - TLS certificates are **not verified**, because PBXs often use self-signed ones.
 - STUN servers are shared: if phones use different ones, the first that works is used for all phones with STUN set.
 

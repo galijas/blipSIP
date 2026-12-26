@@ -12,7 +12,7 @@ target_compile_definitions(test_sip PRIVATE
   ASTERISK_SH="${PROJECT_SOURCE_DIR}/dev/asterisk/run.sh")
 foreach(case registersUdp registersTcp registersTls wrongSecret unreachableServer callAndHangup
              rejectAndCancel failureReasons echoAudio muting dtmfRfc2833 dtmfSipInfo encryptedCall
-             autoAnswer sameExtensionTwice onlySelectedHasAudio modesAndShutdown manyPhones)
+             autoAnswer sameExtensionTwice onlySelectedHasAudio modesAndShutdown sipLog callFromAll manyPhones)
   add_test(NAME sip.${case} COMMAND test_sip ${case})
 endforeach()
 

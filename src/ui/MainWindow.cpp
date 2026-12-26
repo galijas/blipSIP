@@ -1,7 +1,9 @@
 #include "MainWindow.h"
+#include "CallAllDialog.h"
 #include "FlowLayout.h"
 #include "Icons.h"
 #include "ImportDialog.h"
+#include "LogWindow.h"
 #include "Phone.h"
 #include "PhoneCard.h"
 #include "PhoneManager.h"
@@ -11,6 +13,7 @@
 #include <QApplication>
 #include <QEvent>
 #include <QLabel>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScreen>
@@ -36,9 +39,9 @@ MainWindow::MainWindow(PhoneManager *manager) : m_manager(manager)
 
     m_mode = barButton("Switch mode");
     m_add = barButton("Add a phone");
-    m_addMany = barButton("Add multiple phones from a .csv file");
-    m_removeAll = barButton("Remove all phones");
+    m_addMany = barButton("Add multiple phones from a .csv file, or export them");
     m_settings = barButton("Phone settings");
+    m_more = barButton("More");
     m_count = new QLabel;
 
     auto *bar = new QHBoxLayout;
@@ -49,9 +52,9 @@ MainWindow::MainWindow(PhoneManager *manager) : m_manager(manager)
     bar->addWidget(m_addMany);
     bar->addStretch();
     bar->addWidget(m_count);
-    bar->addSpacing(6);
-    bar->addWidget(m_removeAll);
     bar->addWidget(m_settings);
+    bar->addWidget(m_more);
+    buildMenu();
 
     m_notice = new QLabel;
     m_notice->setWordWrap(true);
@@ -86,7 +89,6 @@ MainWindow::MainWindow(PhoneManager *manager) : m_manager(manager)
         }
     });
     connect(m_addMany, &QToolButton::clicked, this, [this] { ImportDialog(m_manager, this).exec(); });
-    connect(m_removeAll, &QToolButton::clicked, this, &MainWindow::removeAll);
     connect(manager, &PhoneManager::phonesChanged, this, &MainWindow::rebuild);
     connect(manager, &PhoneManager::selectedChanged, this, &MainWindow::updateCards);
     connect(manager, &PhoneManager::warning, this, &MainWindow::showNotice);
@@ -95,6 +97,65 @@ MainWindow::MainWindow(PhoneManager *manager) : m_manager(manager)
     connect(manager, &PhoneManager::keychainUnavailable, this, &MainWindow::askPlainText, Qt::QueuedConnection);
 
     updateIcons();
+}
+
+void MainWindow::buildMenu()
+{
+    auto *menu = new QMenu(this);
+    menu->addAction("SIP log", this, &MainWindow::showLog);
+    menu->addSeparator();
+    m_callAll = menu->addAction("Call from all…", this, [this] {
+        CallAllDialog dialog(m_manager, m_callAllNumber, this);
+        if (dialog.exec() == QDialog::Accepted)
+            m_callAllNumber = dialog.number();
+    });
+    m_hangUpAll = menu->addAction("Hang up all", m_manager, &PhoneManager::hangUpAll);
+    m_removeAll = menu->addAction("Remove all phones…", this, &MainWindow::removeAll);
+    menu->addSeparator();
+    menu->addAction("About blipSIP", this, &MainWindow::showAbout);
+    connect(menu, &QMenu::aboutToShow, this, [this] {
+        m_callAll->setEnabled(!m_manager->readyToCall(QString()).isEmpty());
+        m_hangUpAll->setEnabled(m_manager->hasCalls());
+    });
+    m_more->setMenu(menu);
+    m_more->setPopupMode(QToolButton::InstantPopup);
+    m_more->setStyleSheet("QToolButton::menu-indicator { image: none; }");
+}
+
+void MainWindow::showLog()
+{
+    if (!m_log)
+        m_log = new LogWindow(m_manager, this);
+    m_log->show();
+    m_log->raise();
+    m_log->activateWindow();
+}
+
+void MainWindow::showAbout()
+{
+    QMessageBox box(this);
+    box.setWindowTitle("About blipSIP");
+    box.setIconPixmap(appIcon().pixmap(64, 64));
+    box.setTextFormat(Qt::RichText);
+    box.setText(QString("<h3>blipSIP %1</h3><p>Lightweight SIP softphone for testing.</p>").arg(BLIPSIP_VERSION));
+    box.setInformativeText(QString(
+        "<p>Free software under the GNU General Public License, version 3. It comes with no warranty.<br>"
+        "<a href='https://github.com/galijas/blipSIP'>Source code</a> · "
+        "<a href='https://www.gnu.org/licenses/gpl-3.0.html'>License</a></p>"
+        "<p>Built with <a href='https://www.qt.io/'>Qt %1</a> (LGPL v3), "
+        "<a href='https://www.pjsip.org/'>PJSIP %2</a> (GPL v2 or later), "
+        "<a href='https://github.com/frankosterfeld/qtkeychain'>QtKeychain</a> (BSD) and "
+        "<a href='https://www.openssl.org/'>OpenSSL</a> (Apache 2.0).</p>").arg(qVersion(), SipEngine::pjsipVersion()));
+    box.exec();
+}
+
+void MainWindow::comeForward()
+{
+    setWindowState(windowState() & ~Qt::WindowMinimized);
+    show();
+    raise();
+    activateWindow();
+    QApplication::alert(this); // some desktops only allow this much
 }
 
 void MainWindow::showNotice(const QString &text)
@@ -111,7 +172,7 @@ void MainWindow::updateIcons()
     m_mode->setToolTip(multi ? "Switch to a single phone" : "Switch to multiple phones");
     m_mode->setAccessibleName(m_mode->toolTip());
     m_add->setIcon(icon(Icon::Plus, text));
-    m_removeAll->setIcon(icon(Icon::Trash, text));
+    m_more->setIcon(icon(Icon::More, text));
     m_addMany->setIcon(icon(Icon::ThreePlus, text));
     m_settings->setIcon(icon(Icon::Gear, text));
 }
@@ -159,7 +220,8 @@ void MainWindow::rebuild()
     m_add->setVisible(multi);
     m_addMany->setVisible(multi);
     m_count->setVisible(multi);
-    m_removeAll->setVisible(multi);
+    for (QAction *a : {m_callAll, m_hangUpAll, m_removeAll})
+        a->setVisible(multi);
     m_settings->setVisible(!multi);
     updateIcons();
     updateCards();

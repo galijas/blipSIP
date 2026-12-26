@@ -28,6 +28,32 @@ void findAccountForIncoming(const pjsip_rx_data *rdata, pjsua_acc_id *accountId)
     }
 }
 
+// Sees every SIP message as it is on the wire, for the log window.
+SipEngine *g_logTarget = nullptr;
+
+pj_bool_t onRx(pjsip_rx_data *r)
+{
+    if (g_logTarget)
+        g_logTarget->logMessage(false, QString("%1:%2 (%3)").arg(r->pkt_info.src_name).arg(r->pkt_info.src_port)
+                                    .arg(r->tp_info.transport->type_name),
+                                QByteArray(r->msg_info.msg_buf, r->msg_info.len));
+    return PJ_FALSE; // not handled, pass it on
+}
+
+pj_status_t onTx(pjsip_tx_data *t)
+{
+    if (g_logTarget)
+        g_logTarget->logMessage(true, QString("%1:%2 (%3)").arg(t->tp_info.dst_name).arg(t->tp_info.dst_port)
+                                    .arg(t->tp_info.transport->type_name),
+                                QByteArray(t->buf.start, t->buf.cur - t->buf.start));
+    return PJ_SUCCESS;
+}
+
+pjsip_module g_logModule = {
+    nullptr, nullptr, {const_cast<char *>("mod-blip-log"), 12}, -1,
+    PJSIP_MOD_PRIORITY_TRANSPORT_LAYER - 1, // next to the wire: first in, last out
+    nullptr, nullptr, nullptr, nullptr, &onRx, &onRx, &onTx, &onTx, nullptr};
+
 QString deviceKey(const pj::AudioDevInfo &d)
 {
     return QString::fromStdString(d.driver) + '|' + QString::fromStdString(d.name);
@@ -44,6 +70,8 @@ SipEngine::SipEngine(QObject *parent) : QObject(parent)
     m_pollTimer.setTimerType(Qt::PreciseTimer);
     connect(&m_pollTimer, &QTimer::timeout, this, &SipEngine::poll);
 }
+
+QString SipEngine::pjsipVersion() { return QString::fromLatin1(pj_get_version()); }
 
 SipEngine::~SipEngine()
 {
@@ -69,6 +97,10 @@ bool SipEngine::start(const Options &options, QString *error)
         cfg.medConfig.noVad = true;     // keep RTP flowing, PBXs drop silent calls
         m_ep->libInit(cfg);
         pjsua_var.ua_cfg.cb.on_acc_find_for_incoming = &findAccountForIncoming;
+
+        g_logTarget = this;
+        g_logModule.id = -1;
+        pjsip_endpt_register_module(pjsua_get_pjsip_endpt(), &g_logModule);
 
         // Local ports are picked by the OS, so blipSIP can run next to a PBX.
         pj::TransportConfig tc;
@@ -118,6 +150,17 @@ void SipEngine::shutdown()
     } catch (const pj::Error &) {
     }
     m_ep.reset();
+    g_logTarget = nullptr;
+}
+
+void SipEngine::logMessage(bool sent, const QString &peer, const QByteArray &raw)
+{
+    m_log.message(sent, peer, raw, [this](int tag) -> const Phone * {
+        for (const Phone *p : m_phones)
+            if (p->m_tag == tag)
+                return p;
+        return nullptr;
+    });
 }
 
 void SipEngine::poll()
