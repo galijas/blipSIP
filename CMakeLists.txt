@@ -51,7 +51,7 @@ if(WIN32)
 endif()
 target_link_libraries(blipsip PRIVATE blipcore)
 
-install(TARGETS blipsip RUNTIME DESTINATION bin)
+include(cmake/packaging.cmake)
 
 if(BLIPSIP_TESTS)
   enable_testing()

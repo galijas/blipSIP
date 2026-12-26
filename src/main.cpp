@@ -15,6 +15,7 @@ int main(int argc, char **argv)
     app.setApplicationName("blipSIP");
     app.setApplicationVersion(BLIPSIP_VERSION);
     app.setStyle("Fusion");
+    app.setDesktopFileName("blipsip"); // lets Linux desktops find the icon
     app.setWindowIcon(appIcon());
 
     QCommandLineParser args;

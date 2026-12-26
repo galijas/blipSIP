@@ -34,7 +34,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory dist/blipSIP, dist/tests | Out-Null
-          Copy-Item build/blipsip.exe, LICENSE, README.md dist/blipSIP
+          Copy-Item build/blipsip.exe, build/THIRD-PARTY-LICENSES.txt, LICENSE, README.md dist/blipSIP
           windeployqt --release --no-translations --no-opengl-sw --no-system-d3d-compiler `
             --no-system-dxc-compiler --no-compiler-runtime `
             --skip-plugin-types tls,networkinformation,generic,imageformats dist/blipSIP/blipsip.exe
@@ -47,12 +47,16 @@ jobs:
           Copy-Item "$env:QT_ROOT_DIR/bin/Qt6Test.dll" dist/tests
           New-Item -ItemType Directory dist/tests/platforms | Out-Null
           Copy-Item "$env:QT_ROOT_DIR/plugins/platforms/qoffscreen.dll" dist/tests/platforms
+          $version = (Select-String -Path build/CMakeCache.txt '^CMAKE_PROJECT_VERSION:STATIC=(.+)$').Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" /Q "/DVersion=$version" "/DSource=$PWD\dist\blipSIP" "/DOut=$PWD\dist\packages" packaging\windows.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Compress-Archive dist/blipSIP "dist/packages/blipSIP-$version-windows-portable.zip"
           Get-ChildItem -Recurse -File dist | Sort-Object Length -Descending |
             Format-Table @{n='KB';e={[int]($_.Length/1KB)}}, FullName -AutoSize
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: blipSIP-windows
-          path: dist/blipSIP
+          name: packages-windows
+          path: dist/packages
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -77,3 +81,94 @@ jobs:
           if ($app.HasExited) { Write-Error "blipSIP exited with code $($app.ExitCode)"; exit 1 }
           "blipSIP is running, window title: $((Get-Process -Id $app.Id).MainWindowTitle)"
           Stop-Process -Id $app.Id
+      - name: Test the installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $dir = "$PWD\installed"
+          $setup = Get-Item dist/packages/*-setup.exe
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', "/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode) { Write-Error "Setup failed with code $($p.ExitCode)" }
+          $app = Start-Process $dir/blipsip.exe -ArgumentList '--null-audio', '--config-dir', "$PWD\cfg2" -PassThru
+          Start-Sleep 5
+          if ($app.HasExited) { Write-Error "blipSIP exited with code $($app.ExitCode)" }
+          Stop-Process -Id $app.Id; $app.WaitForExit()
+          Start-Process $dir/unins000.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          if (Test-Path $dir/blipsip.exe) { Write-Error 'Uninstalling left blipsip.exe behind' }
+          'Installed, started and uninstalled.'
+
+  linux:
+    # The oldest Ubuntu to support: packages work on this version and newer.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq ninja-build qt6-base-dev qt6-svg-dev qt6-wayland qtkeychain-qt6-dev \
+            libgl-dev libssl-dev libasound2-dev libsecret-1-0 asterisk xvfb xauth dpkg-dev file
+          sudo systemctl disable --now asterisk
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build
+      - name: Package
+        run: |
+          mkdir packages
+          (cd build && cpack -G DEB)
+          mv build/*.deb packages/
+          packaging/appimage.sh build packages
+          ls -l packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-linux
+          path: packages
+          if-no-files-found: error
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          dev/asterisk/run.sh start
+          ctest --test-dir build -j4 --timeout 60 --output-on-failure
+      - name: Test the packages
+        run: |
+          try() { # still running when time is up means it started fine
+            code=0; timeout 8 "$@" --null-audio --config-dir "$(mktemp -d)" || code=$?
+            [ $code = 124 ] || { echo "exited with code $code"; return 1; }
+          }
+          sudo apt-get install -yq ./packages/*.deb
+          export -f try
+          xvfb-run -a bash -c 'try blipsip'
+          # The AppImage on another distribution, without Qt.
+          docker run --rm -v "$PWD/packages:/p:ro" -e APPIMAGE_EXTRACT_AND_RUN=1 fedora:latest bash -c "
+            dnf -yq install xorg-x11-server-Xvfb xauth mesa-libGL mesa-libEGL libX11-xcb fontconfig freetype \
+              harfbuzz alsa-lib glib2 google-noto-sans-fonts >/dev/null || exit 1
+            $(declare -f try)
+            export -f try
+            xvfb-run -a bash -c 'try /p/*.AppImage'"
+
+  release:
+    # A version tag makes a draft release, to be checked and published by hand.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh run download "$GITHUB_RUN_ID" -p 'packages-*' -D in
+          mkdir out; mv in/*/* out/; cd out
+          for f in *; do
+            case "$f" in *"$version"*) ;; *) echo "$f doesn't match tag $GITHUB_REF_NAME"; exit 1 ;; esac
+          done
+          sha256sum * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --draft --title "blipSIP $version" --generate-notes ./*

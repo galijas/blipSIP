@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=blipSIP
+GenericName=SIP softphone
+Comment=Lightweight SIP softphone for testing
+Exec=blipsip
+Icon=blipsip
+Terminal=false
+Categories=Network;Telephony;
+Keywords=sip;voip;phone;softphone;pbx;
+StartupWMClass=blipsip
