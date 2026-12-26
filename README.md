@@ -13,6 +13,16 @@ Lightweight cross-platform SIP softphone for testing. Run a single phone or many
 
 Built with C++17, Qt 6 Widgets and [PJSIP](https://www.pjsip.org/) 2.18. Runs on Linux and Windows.
 
+## Install
+
+Download from [Releases](https://github.com/galijas/blipSIP/releases):
+
+- **Windows 10/11:** run `blipSIP-<version>-windows-setup.exe`, or extract the portable `.zip` and start `blipsip.exe`. The app isn't signed, so Windows may warn you: click **More info > Run anyway**.
+- **Ubuntu 24.04 or newer:** `sudo apt install ./blipsip_<version>_amd64.deb`
+- **Other recent Linux distributions:** make `blipSIP-<version>-x86_64.AppImage` executable and run it.
+
+All copies on a PC share the same phones and settings, also after an update.
+
 ## Good to know
 
 - Several phones can be in calls at once, but only the **selected** one (blue border) uses your microphone and speakers. Click a phone to move the audio to it.
@@ -37,7 +47,7 @@ The first build downloads and compiles PJSIP. Run `blipsip --help` for options s
 
 ## Build on Windows
 
-GitHub Actions does it: **Actions > Build > Run workflow**, then download `blipSIP-windows` from the finished run. The steps are in [build.yml](.github/workflows/build.yml).
+GitHub Actions does it: **Actions > Build > Run workflow**, then download `packages-windows` from the finished run. The steps are in [build.yml](.github/workflows/build.yml).
 
 ## CSV format
 
