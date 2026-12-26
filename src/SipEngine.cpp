@@ -98,6 +98,9 @@ bool SipEngine::start(const Options &options, QString *error)
         m_ep->libInit(cfg);
         pjsua_var.ua_cfg.cb.on_acc_find_for_incoming = &findAccountForIncoming;
 
+        // A phone set to UDP stays on UDP, even for large messages: the PBX may not offer TCP.
+        pjsip_cfg()->endpt.disable_tcp_switch = PJ_TRUE;
+
         g_logTarget = this;
         g_logModule.id = -1;
         pjsip_endpt_register_module(pjsua_get_pjsip_endpt(), &g_logModule);

@@ -288,6 +288,7 @@ bool Phone::dial(const QString &input)
         pj::CallOpParam prm(true);
         prm.opt.audioCount = 1;
         prm.opt.videoCount = 0;
+        prm.opt.textCount = 0;
         m_call->makeCall(uri.toStdString(), prm);
     } catch (const pj::Error &e) {
         if (m_call) // PJSIP may already have reported the failure through onCallState
@@ -337,6 +338,7 @@ void Phone::answer()
         pj::CallOpParam prm(true);
         prm.opt.audioCount = 1;
         prm.opt.videoCount = 0;
+        prm.opt.textCount = 0;
         prm.statusCode = PJSIP_SC_OK;
         m_call->answer(prm);
     } catch (const pj::Error &e) {

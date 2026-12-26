@@ -20,7 +20,9 @@ esac
 modules="$(ls -d /usr/lib/*/asterisk/modules /usr/lib/asterisk/modules 2>/dev/null | head -1 || true)"
 if [ "${1:-fg}" != reload ] && "$asterisk" -C "$conf" -rx "core show version" >/dev/null 2>&1; then
   echo "Already running. To restart it: $0 stop, then start again."
-  grep -h -A3 '^\[udp-windows\]' "$run/etc/pjsip.conf" | sed -n 's/^bind=\(.*\):5060/Phones on Windows can use the address \1/p'
+  if grep -q '^bind=0' "$run/etc/pjsip.conf"; then
+    echo "Phones on Windows can use the address $(ip -4 -o addr show eth0 | awk '{sub("/.*","",$4); print $4; exit}')"
+  fi
   exit 0
 fi
 
@@ -62,13 +64,10 @@ fi
   # Call audio stays on 127.0.0.1 too, unless Windows needs to reach it.
   media='media_address=127.0.0.1\nbind_rtp_to_media_address=yes'
   [ -z "$windows_ip" ] || media=
-  sed "s#@KEYS@#$run/keys#; s#@MEDIA@#$media#" "$here/pjsip.conf.in"
-  if [ -n "$windows_ip" ]; then
-    printf '\n[udp-windows]\ntype=transport\nprotocol=udp\nbind=%s:5060\n' "$windows_ip"
-    printf '\n[tcp-windows]\ntype=transport\nprotocol=tcp\nbind=%s:5060\n' "$windows_ip"
-    printf '\n[tls-windows]\ntype=transport\nprotocol=tls\nbind=%s:5061\nmethod=tlsv1_2\n' "$windows_ip"
-    printf 'cert_file=%s\npriv_key_file=%s\n' "$run/keys/server.pem" "$run/keys/server.key"
-  fi
+  # One transport for both sides, or Asterisk may pick the one that can't reach the phone.
+  bind=127.0.0.1
+  [ -z "$windows_ip" ] || bind=0.0.0.0
+  sed "s#@KEYS@#$run/keys#; s#@MEDIA@#$media#; s#@BIND@#$bind#" "$here/pjsip.conf.in"
   for ext in $(seq 1001 1030) $(seq 1101 1130) $(seq 2001 2128); do
     printf '\n[%s](phone)\nauth=%s\naors=%s\ncallerid="Test %s" <%s>\n' $ext $ext $ext $ext $ext
     printf '[%s](login)\nusername=%s\npassword=test%s\n' $ext $ext $ext

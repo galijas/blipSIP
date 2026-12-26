@@ -135,6 +135,7 @@ CsvResult parsePhonesCsv(const QString &input)
 
         if (row.cells.size() > rows[0].cells.size())
             problems << "more values than columns";
+        if (c.displayName.size() > 100) problems << "display_name is longer than 100 characters";
         if (c.address.isEmpty()) problems << "address is missing";
         else if (!isValidHost(c.address)) problems << QString("invalid address \"%1\"").arg(c.address);
         if (c.username.isEmpty()) problems << "username is missing";

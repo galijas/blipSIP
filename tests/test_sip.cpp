@@ -337,6 +337,24 @@ private Q_SLOTS:
         QCOMPARE(again.phones()[0]->config().secret, QString("test1101"));
     }
 
+    void plainAudioOverUdp()
+    {
+        // Calls offer audio only, and a UDP phone never moves to TCP, however long its messages get.
+        PhoneConfig c = account(2020);
+        c.displayName = QString(150, 'x');
+        Phone *p = online(c);
+        QVERIFY(p);
+        QVERIFY(p->dial("600"));
+        QTRY_COMPARE(p->callState(), Call::Connected);
+        bool large = false;
+        for (const LogEntry &e : engine->log()->entries()) {
+            QVERIFY2(!e.text.contains("m=text") && !e.text.contains("m=video"), qPrintable(e.text));
+            QVERIFY2(!e.text.contains("(TCP)"), qPrintable(e.text));
+            large = large || (e.kind == LogEntry::Sent && e.text.size() > 1500);
+        }
+        QVERIFY(large); // otherwise this proves nothing about TCP
+    }
+
     void sipLog()
     {
         PhoneConfig ca = account(2001, Transport::Tls), cb = account(2002);

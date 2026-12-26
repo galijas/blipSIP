@@ -25,6 +25,7 @@ SettingsDialog::SettingsDialog(const PhoneConfig &c, SipEngine *engine, QWidget 
 
     m_displayName = new QLineEdit(c.displayName);
     m_displayName->setPlaceholderText("Optional, shown as caller ID");
+    m_displayName->setMaxLength(100); // PJSIP rejects very long ones
     m_address = new QLineEdit(c.address);
     m_address->setPlaceholderText("pbx.example.com or 192.168.1.10");
     m_port = new QSpinBox;

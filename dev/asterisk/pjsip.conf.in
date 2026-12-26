@@ -1,17 +1,17 @@
 [udp]
 type=transport
 protocol=udp
-bind=127.0.0.1:5060
+bind=@BIND@:5060
 
 [tcp]
 type=transport
 protocol=tcp
-bind=127.0.0.1:5060
+bind=@BIND@:5060
 
 [tls]
 type=transport
 protocol=tls
-bind=127.0.0.1:5061
+bind=@BIND@:5061
 cert_file=@KEYS@/server.pem
 priv_key_file=@KEYS@/server.key
 method=tlsv1_2
