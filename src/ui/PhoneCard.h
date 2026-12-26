@@ -17,6 +17,7 @@ public:
     Phone *phone() const { return m_phone; }
     // multi: show this card's own settings/remove buttons and selection border.
     void setMode(bool multi, bool selected);
+    void themeChanged();
 
 Q_SIGNALS:
     void activated(); // the user touched this card
@@ -25,7 +26,6 @@ Q_SIGNALS:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
-    void changeEvent(QEvent *event) override;
 
 private:
     void refresh();

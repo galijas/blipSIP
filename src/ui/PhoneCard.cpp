@@ -2,6 +2,7 @@
 #include "Icons.h"
 #include "Phone.h"
 
+#include <QApplication>
 #include <QAction>
 #include <QEvent>
 #include <QGridLayout>
@@ -178,8 +179,7 @@ void PhoneCard::setMode(bool multi, bool selected)
 
 void PhoneCard::applyTheme()
 {
-    const QPalette pal = palette();
-    const QColor text = pal.color(QPalette::WindowText);
+    const QColor text = QApplication::palette().color(QPalette::WindowText);
     const bool dark = text.lightness() > 128;
     m_settings->setIcon(icon(Icon::Gear, text));
     m_remove->setIcon(icon(Icon::Close, text));
@@ -204,13 +204,13 @@ void PhoneCard::applyTheme()
         setStyleSheet(sheet);
 }
 
-void PhoneCard::changeEvent(QEvent *event)
+void PhoneCard::themeChanged()
 {
-    QFrame::changeEvent(event);
-    if (event->type() == QEvent::PaletteChange) {
-        applyTheme();
-        refresh();
-    }
+    // Widgets with a style sheet keep their old colours unless it is taken off first.
+    setStyleSheet(QString());
+    setPalette(QApplication::palette());
+    applyTheme();
+    refresh();
 }
 
 void PhoneCard::refresh()
@@ -267,7 +267,7 @@ void PhoneCard::refresh()
     m_speaker->setEnabled(inCall && !incoming);
     m_mic->setChecked(inCall && m_phone->micMuted());
     m_speaker->setChecked(inCall && m_phone->speakerMuted());
-    const QColor normal = palette().color(QPalette::WindowText);
+    const QColor normal = QApplication::palette().color(QPalette::WindowText);
     m_mic->setIcon(m_mic->isChecked() ? icon(Icon::MicOff, "#ef4444") : icon(Icon::Mic, normal));
     m_speaker->setIcon(m_speaker->isChecked() ? icon(Icon::SpeakerOff, "#ef4444") : icon(Icon::Speaker, normal));
     m_mic->setToolTip(m_mic->isChecked() ? "Unmute microphone" : "Mute microphone");

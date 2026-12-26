@@ -27,6 +27,7 @@ public:
     bool multiMode() const { return m_multiMode; }
     // Single mode shows the selected phone; the others are kept but unregistered.
     void setMultiMode(bool on);
+    void setTheme(const QString &theme); // see AppConfig::theme
 
     bool isFull() const;
     Phone *addPhone();
@@ -47,6 +48,7 @@ public:
 
 Q_SIGNALS:
     void phonesChanged();
+    void themeChanged(const QString &theme);
     void selectedChanged();
     void warning(const QString &message);
     void keychainUnavailable(const QString &reason); // at most once per run
@@ -67,6 +69,7 @@ private:
     QString m_callNumber;
     QTimer m_callTimer;
     bool m_multiMode = false;
+    QString m_theme;
     bool m_plainText = false;
     bool m_keychainReported = false;
 };

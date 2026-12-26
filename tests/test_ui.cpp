@@ -7,11 +7,13 @@
 #include "ui/ImportDialog.h"
 #include "ui/LogWindow.h"
 #include "ui/MainWindow.h"
+#include "ui/Theme.h"
 #include "ui/PhoneCard.h"
 #include "ui/SettingsDialog.h"
 
 #include <QComboBox>
 #include <QFile>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
@@ -53,16 +55,6 @@ private Q_SLOTS:
     void initTestCase()
     {
         QApplication::setStyle("Fusion");
-        if (!qEnvironmentVariableIsSet("BLIP_DARK"))
-            return;
-        QPalette p;
-        p.setColor(QPalette::Window, "#1e2024");
-        p.setColor(QPalette::Base, "#17181b");
-        p.setColor(QPalette::Button, "#33363d");
-        for (auto role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText})
-            p.setColor(role, Qt::white);
-        p.setColor(QPalette::PlaceholderText, "#8a8f99");
-        QApplication::setPalette(p);
     }
 
     void wholeSession()
@@ -83,6 +75,19 @@ private Q_SLOTS:
         w.show();
         QTest::qWait(50);
         shot(&w, "1-first-start");
+
+        QAction *dark = nullptr;
+        for (QAction *action : w.findChildren<QAction *>())
+            if (action->text() == "Dark mode")
+                dark = action;
+        QVERIFY(dark);
+        dark->setChecked(false);
+        dark->trigger();
+        QVERIFY(looksDark());
+        QCOMPARE(ConfigStore(dir.path()).load(&error).theme, QString("dark"));
+        dark->trigger();
+        QVERIFY(!looksDark());
+        QCOMPARE(ConfigStore(dir.path()).load(&error).theme, QString("light"));
 
         m.setMultiMode(true);
         QFile csv(dir.filePath("phones.csv"));
@@ -130,6 +135,31 @@ private Q_SLOTS:
         QVERIFY(p[4]->dial("1124"));
         QTRY_COMPARE(p[3]->callState(), Call::Incoming);
         QTest::qWait(1100);
+        // Phones that are already open switch colours too, there and back.
+        const auto cardsAre = [&w](bool dark) {
+            for (PhoneCard *card : w.findChildren<PhoneCard *>()) {
+                const QImage image = card->grab().toImage();
+                const auto *field = card->findChild<QLineEdit *>();
+                const QPoint inField = field->mapTo(card, QPoint(8, field->height() / 2));
+                const qreal scale = image.devicePixelRatio();
+                if ((image.pixelColor(QPoint(12, 6) * scale).lightness() < 128) != dark
+                    || (image.pixelColor(inField * scale).lightness() < 128) != dark
+                    || (field->palette().color(QPalette::Text).lightness() > 128) != dark)
+                    return false;
+                for (QLabel *label : card->findChildren<QLabel *>())
+                    if (label->objectName().isEmpty()
+                        && (label->palette().color(QPalette::WindowText).lightness() > 128) != dark)
+                        return false;
+            }
+            return true;
+        };
+        QTRY_VERIFY(cardsAre(false));
+        dark->trigger();
+        QTRY_VERIFY(cardsAre(true));
+        if (!qEnvironmentVariableIsSet("BLIP_DARK")) { // set it for dark screenshots
+            dark->trigger();
+            QTRY_VERIFY(cardsAre(false));
+        }
         shot(&w, "3-multiple");
         QPushButton *answer = nullptr;
         for (QPushButton *b : card(w, p[3])->findChildren<QPushButton *>())

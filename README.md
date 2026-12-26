@@ -8,6 +8,7 @@ Lightweight cross-platform SIP softphone for testing. Run a single phone or many
 - **Call from all** and **hang up all**, for load testing a PBX
 - **Status light** per phone: green = online, red = busy (ringing or in a call), grey = offline. Hover over it to see why.
 - **G.711** (PCMU and PCMA) over UDP, TCP or TLS, with optional SRTP
+- **Dark mode**, following the system until you switch it in the ⋯ menu
 - Microphone and speaker mute, keypad tones (RFC 2833 or SIP INFO), auto-answer
 
 Built with C++17, Qt 6 Widgets and [PJSIP](https://www.pjsip.org/) 2.18. Runs on Linux and Windows.

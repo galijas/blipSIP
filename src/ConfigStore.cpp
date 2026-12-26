@@ -32,6 +32,7 @@ AppConfig ConfigStore::load(QString *error)
     const QJsonObject o = doc.object();
     config.multiMode = o["multiMode"].toBool();
     config.selectedId = o["selectedId"].toString();
+    config.theme = o["theme"].toString();
     config.plainTextSecrets = o["plainTextSecrets"].toBool();
     for (const auto &p : o["phones"].toArray())
         config.phones << PhoneConfig::fromJson(p.toObject());
@@ -44,7 +45,7 @@ bool ConfigStore::save(const AppConfig &config, QString *error)
     for (const PhoneConfig &p : config.phones)
         phones << p.toJson(config.plainTextSecrets);
     const QJsonObject o{{"version", 1}, {"multiMode", config.multiMode},
-                        {"selectedId", config.selectedId},
+                        {"selectedId", config.selectedId}, {"theme", config.theme},
                         {"plainTextSecrets", config.plainTextSecrets}, {"phones", phones}};
     QSaveFile file(m_path);
     const bool ok = file.open(QIODevice::WriteOnly)

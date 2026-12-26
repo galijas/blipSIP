@@ -17,6 +17,8 @@ void PhoneManager::load()
     const AppConfig config = m_store.load(&error);
     m_multiMode = config.multiMode;
     m_plainText = config.plainTextSecrets;
+    m_theme = config.theme;
+    Q_EMIT themeChanged(m_theme);
 
     for (const PhoneConfig &c : config.phones) {
         if (m_phones.size() >= BLIPSIP_MAX_PHONES)
@@ -81,6 +83,13 @@ void PhoneManager::setMultiMode(bool on)
     applyEnabled();
     save();
     Q_EMIT phonesChanged();
+}
+
+void PhoneManager::setTheme(const QString &theme)
+{
+    m_theme = theme;
+    save();
+    Q_EMIT themeChanged(theme);
 }
 
 Phone *PhoneManager::create(const PhoneConfig &config)
@@ -275,6 +284,7 @@ void PhoneManager::save()
 {
     AppConfig config;
     config.multiMode = m_multiMode;
+    config.theme = m_theme;
     config.plainTextSecrets = m_plainText;
     if (selected())
         config.selectedId = selected()->config().id;

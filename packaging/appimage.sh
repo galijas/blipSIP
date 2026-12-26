@@ -23,7 +23,7 @@ DESTDIR="$work/AppDir" cmake --install "$build" --prefix /usr --strip >/dev/null
 plugins="$("${QMAKE:-qmake6}" -query QT_INSTALL_PLUGINS)"
 EXTRA_PLATFORM_PLUGINS="$(cd "$plugins/platforms" && ls libqwayland*.so | paste -sd';')"
 export EXTRA_PLATFORM_PLUGINS EXTRA_QT_MODULES=waylandcompositor QMAKE="${QMAKE:-$(command -v qmake6)}"
-# The system's libsecret, which saves passwords, needs the system's own GLib.
-export LINUXDEPLOY_EXCLUDED_LIBRARIES='libglib-2.0*;libgobject-2.0*;libgio-2.0*;libgmodule-2.0*;libmount*;libblkid*;libselinux*'
 ./linuxdeploy --appdir AppDir --plugin qt -d AppDir/usr/share/applications/blipsip.desktop
+# The system's libsecret, which saves passwords, needs the system's own GLib.
+rm -f AppDir/usr/lib/lib{glib-2.0,gobject-2.0,gio-2.0,gmodule-2.0,mount,blkid,selinux}.so*
 ./appimagetool --runtime-file runtime AppDir "$out/blipSIP-$version-x86_64.AppImage"

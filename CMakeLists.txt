@@ -25,7 +25,7 @@ qt_add_library(blipcore STATIC
   src/SipEngine.h src/SipEngine.cpp
   src/Phone.h src/Phone.cpp
   src/PhoneManager.h src/PhoneManager.cpp
-  src/ui/Icons.h src/ui/Icons.cpp
+  src/ui/Icons.h src/ui/Icons.cpp src/ui/Theme.h src/ui/Theme.cpp
   src/ui/FlowLayout.h src/ui/FlowLayout.cpp
   src/ui/PhoneCard.h src/ui/PhoneCard.cpp
   src/ui/SettingsDialog.h src/ui/SettingsDialog.cpp

@@ -2,6 +2,7 @@
 #include "CallAllDialog.h"
 #include "FlowLayout.h"
 #include "Icons.h"
+#include "Theme.h"
 #include "ImportDialog.h"
 #include "LogWindow.h"
 #include "Phone.h"
@@ -112,8 +113,13 @@ void MainWindow::buildMenu()
     m_hangUpAll = menu->addAction("Hang up all", m_manager, &PhoneManager::hangUpAll);
     m_removeAll = menu->addAction("Remove all phones…", this, &MainWindow::removeAll);
     menu->addSeparator();
+    QAction *dark = menu->addAction("Dark mode");
+    dark->setCheckable(true);
+    connect(dark, &QAction::triggered, this, [this](bool on) { m_manager->setTheme(on ? "dark" : "light"); });
+    connect(m_manager, &PhoneManager::themeChanged, this, &applyTheme);
     menu->addAction("About blipSIP", this, &MainWindow::showAbout);
-    connect(menu, &QMenu::aboutToShow, this, [this] {
+    connect(menu, &QMenu::aboutToShow, this, [this, dark] {
+        dark->setChecked(looksDark());
         m_callAll->setEnabled(!m_manager->readyToCall(QString()).isEmpty());
         m_hangUpAll->setEnabled(m_manager->hasCalls());
     });
@@ -180,8 +186,11 @@ void MainWindow::updateIcons()
 void MainWindow::changeEvent(QEvent *event)
 {
     QWidget::changeEvent(event);
-    if (event->type() == QEvent::PaletteChange)
+    if (event->type() == QEvent::PaletteChange) {
         updateIcons();
+        for (PhoneCard *card : std::as_const(m_cards))
+            card->themeChanged();
+    }
 }
 
 void MainWindow::rebuild()
