@@ -10,7 +10,7 @@ Lightweight cross-platform SIP softphone for testing. Run a single phone or many
 - **G.711** (PCMU and PCMA) over UDP, TCP or TLS, with optional SRTP
 - Microphone and speaker mute, keypad tones (RFC 2833 or SIP INFO), auto-answer
 
-Built with C++17, Qt 6 Widgets and [PJSIP](https://www.pjsip.org/) 2.18. Linux works today; Windows is next.
+Built with C++17, Qt 6 Widgets and [PJSIP](https://www.pjsip.org/) 2.18. Runs on Linux and Windows.
 
 ## Good to know
 
