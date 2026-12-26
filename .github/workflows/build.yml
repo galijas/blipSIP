@@ -162,5 +162,10 @@ jobs:
           for f in *; do
             case "$f" in *"$version"*) ;; *) echo "$f doesn't match tag $GITHUB_REF_NAME"; exit 1 ;; esac
           done
+          # Names without the version, so the README's links always get the latest release.
+          mv blipSIP-*-windows-setup.exe blipSIP-windows-setup.exe
+          mv blipSIP-*-windows-portable.zip blipSIP-windows-portable.zip
+          mv blipsip_*_amd64.deb blipsip_amd64.deb
+          mv blipSIP-*-x86_64.AppImage blipSIP-x86_64.AppImage
           sha256sum * > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --draft --title "blipSIP $version" --generate-notes ./*
