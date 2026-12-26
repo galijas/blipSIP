@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.28)
+project(blipSIP VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+option(BLIPSIP_TESTS "Build the tests" ON)
+
+include(cmake/pjsip.cmake)
+
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg)
+find_package(Qt6Keychain REQUIRED)
+qt_standard_project_setup()
+
+qt_add_library(blipcore STATIC
+  src/PhoneConfig.h src/PhoneConfig.cpp
+  src/CsvImport.h src/CsvImport.cpp
+  src/ConfigStore.h src/ConfigStore.cpp
+  src/SecretStore.h src/SecretStore.cpp
+  src/SipEngine.h src/SipEngine.cpp
+  src/Phone.h src/Phone.cpp
+  src/PhoneManager.h src/PhoneManager.cpp
+  src/ui/Icons.h src/ui/Icons.cpp
+  src/ui/FlowLayout.h src/ui/FlowLayout.cpp
+  src/ui/PhoneCard.h src/ui/PhoneCard.cpp
+  src/ui/SettingsDialog.h src/ui/SettingsDialog.cpp
+  src/ui/ImportDialog.h src/ui/ImportDialog.cpp
+  src/ui/MainWindow.h src/ui/MainWindow.cpp)
+target_include_directories(blipcore PUBLIC src)
+target_compile_definitions(blipcore PUBLIC
+  QT_NO_KEYWORDS BLIPSIP_MAX_PHONES=${BLIPSIP_MAX_PHONES} BLIPSIP_VERSION="${PROJECT_VERSION}")
+target_link_libraries(blipcore PUBLIC Qt6::Widgets Qt6::Svg Qt6Keychain::Qt6Keychain Pj::pjsua2)
+if(NOT MSVC)
+  target_compile_options(blipcore PRIVATE -Wall -Wextra)
+endif()
+
+qt_add_executable(blipsip WIN32 src/main.cpp)
+target_link_libraries(blipsip PRIVATE blipcore)
+
+install(TARGETS blipsip RUNTIME DESTINATION bin)
+
+if(BLIPSIP_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()

@@ -1,0 +1,6 @@
+/build*/
+/dev/asterisk/run/
+CMakeUserPresets.json
+.vscode/
+.idea/
+*.user
