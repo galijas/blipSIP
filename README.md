@@ -3,7 +3,7 @@
 Lightweight cross-platform SIP softphone for testing. Run a single phone or many side by side, with bulk setup via CSV.
 
 - **Single or multiple phones** in one window, each with its own account and sound devices
-- **CSV import** to add many phones at once (up to 128)
+- **CSV import** to add many phones at once (up to 128), and one button to remove them all
 - **Status light** per phone: green = online, red = busy (ringing or in a call), grey = offline. Hover over it to see why.
 - **G.711** (PCMU and PCMA) over UDP, TCP or TLS, with optional SRTP
 - Microphone and speaker mute, keypad tones (RFC 2833 or SIP INFO), auto-answer
@@ -60,7 +60,7 @@ dev/asterisk/run.sh start    # stop with: dev/asterisk/run.sh stop
 
 Extensions 1001-1030 have the secret `test<extension>`, for example `test1001`. Import `dev/asterisk/phones.csv` to add 20 of them. Numbers to dial: `600` echo test, `601` steady tone, `602` reads four keypad digits, `603` always busy.
 
-With it running, run the tests:
+With it running, run the tests. They use their own extensions, so blipSIP can stay open:
 
 ```
 ctest --test-dir build -j8

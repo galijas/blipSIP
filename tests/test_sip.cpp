@@ -129,26 +129,26 @@ private Q_SLOTS:
         delete engine;
     }
 
-    void registersUdp() { registers(1001, Transport::Udp); }
-    void registersTcp() { registers(1002, Transport::Tcp); }
-    void registersTls() { registers(1003, Transport::Tls); }
+    void registersUdp() { registers(1101, Transport::Udp); }
+    void registersTcp() { registers(1102, Transport::Tcp); }
+    void registersTls() { registers(1103, Transport::Tls); }
 
     void wrongSecret()
     {
-        PhoneConfig c = account(1004);
+        PhoneConfig c = account(1104);
         c.secret = "nope";
         Phone *p = phone(c);
         QTRY_COMPARE_WITH_TIMEOUT(p->regState(), Reg::Failed, 8000);
         QCOMPARE(p->regText(), QString("Wrong username or secret"));
         QCOMPARE(p->light(), Phone::Light::Grey);
-        c.secret = "test1004"; // fixing the settings recovers
+        c.secret = "test1104"; // fixing the settings recovers
         p->setConfig(c);
         QTRY_COMPARE_WITH_TIMEOUT(p->regState(), Reg::Online, 8000);
     }
 
     void unreachableServer()
     {
-        PhoneConfig c = account(1004, Transport::Tcp);
+        PhoneConfig c = account(1104, Transport::Tcp);
         c.port = 9; // nothing listens there
         Phone *p = phone(c);
         QTRY_COMPARE_WITH_TIMEOUT(p->regState(), Reg::Failed, 8000);
@@ -157,14 +157,14 @@ private Q_SLOTS:
 
     void callAndHangup()
     {
-        Phone *a = online(account(1005)), *b = online(account(1006));
+        Phone *a = online(account(1105)), *b = online(account(1106));
         QVERIFY(a && b);
         QSignalSpy rang(b, &Phone::incomingCall);
-        QVERIFY(a->dial("10-06"));
+        QVERIFY(a->dial("11-06"));
         QCOMPARE(a->light(), Phone::Light::Red);
         QVERIFY(rang.wait(5000));
         QCOMPARE(b->callState(), Call::Incoming);
-        QCOMPARE(b->peer(), QString("Test 1005 (1005)"));
+        QCOMPARE(b->peer(), QString("Test 1105 (1105)"));
         QTRY_COMPARE(a->callState(), Call::Ringing);
         b->answer();
         QTRY_COMPARE(a->callState(), Call::Connected);
@@ -175,7 +175,7 @@ private Q_SLOTS:
         QCOMPARE(a->callText(), QString("Call ended"));
         QTRY_COMPARE(b->callState(), Call::Idle);
         QCOMPARE(a->light(), Phone::Light::Green);
-        QVERIFY(b->dial("1005")); // and the other way, right after
+        QVERIFY(b->dial("1105")); // and the other way, right after
         QTRY_COMPARE(a->callState(), Call::Incoming);
         delete a; // removing a phone mid-call must be safe
         QTRY_COMPARE_WITH_TIMEOUT(b->callState(), Call::Idle, 8000);
@@ -183,15 +183,15 @@ private Q_SLOTS:
 
     void rejectAndCancel()
     {
-        Phone *a = online(account(1007)), *b = online(account(1008));
+        Phone *a = online(account(1107)), *b = online(account(1108));
         QVERIFY(a && b);
-        QVERIFY(a->dial("1008"));
+        QVERIFY(a->dial("1108"));
         QTRY_COMPARE(b->callState(), Call::Incoming);
         b->hangup();
         QTRY_COMPARE(a->callState(), Call::Idle);
         qInfo() << "caller sees:" << a->callText();
         QTRY_COMPARE(b->callState(), Call::Idle);
-        QVERIFY(a->dial("1008"));
+        QVERIFY(a->dial("1108"));
         QTRY_COMPARE(b->callState(), Call::Incoming);
         a->hangup();
         QTRY_COMPARE(b->callState(), Call::Idle);
@@ -200,7 +200,7 @@ private Q_SLOTS:
 
     void failureReasons()
     {
-        Phone *p = online(account(1009));
+        Phone *p = online(account(1109));
         QVERIFY(p);
         QVERIFY(p->dial("603"));
         QTRY_COMPARE(p->callState(), Call::Idle);
@@ -216,18 +216,18 @@ private Q_SLOTS:
         QCOMPARE(p->callText(), QString("Not found"));
     }
 
-    void echoAudio() { echo(account(1010)); }
+    void echoAudio() { echo(account(1110)); }
 
     void encryptedCall()
     {
-        PhoneConfig c = account(1011, Transport::Tls);
+        PhoneConfig c = account(1111, Transport::Tls);
         c.srtp = SrtpMode::Required;
         echo(c);
     }
 
     void muting()
     {
-        Phone *p = online(account(1012));
+        Phone *p = online(account(1112));
         QVERIFY(p);
         engine->setSelected(p);
         QVERIFY(p->dial("601"));
@@ -254,7 +254,7 @@ private Q_SLOTS:
 
     void onlySelectedHasAudio()
     {
-        Phone *a = online(account(1013)), *b = online(account(1014));
+        Phone *a = online(account(1113)), *b = online(account(1114));
         QVERIFY(a && b);
         engine->setSelected(a);
         QVERIFY(a->dial("601") && b->dial("601"));
@@ -267,16 +267,16 @@ private Q_SLOTS:
         QCOMPARE(a->callState(), Call::Connected); // still up, just not on the headset
     }
 
-    void dtmfRfc2833() { dtmf(1015, DtmfMode::Rfc2833); }
-    void dtmfSipInfo() { dtmf(1016, DtmfMode::SipInfo); }
+    void dtmfRfc2833() { dtmf(1115, DtmfMode::Rfc2833); }
+    void dtmfSipInfo() { dtmf(1116, DtmfMode::SipInfo); }
 
     void autoAnswer()
     {
-        PhoneConfig c = account(1018);
+        PhoneConfig c = account(1118);
         c.autoAnswer = true;
-        Phone *a = online(account(1017)), *b = online(c);
+        Phone *a = online(account(1117)), *b = online(c);
         QVERIFY(a && b);
-        QVERIFY(a->dial("1018"));
+        QVERIFY(a->dial("1118"));
         QTRY_COMPARE(b->callState(), Call::Connected);
         QTRY_COMPARE(a->callState(), Call::Connected);
     }
@@ -284,9 +284,9 @@ private Q_SLOTS:
     void sameExtensionTwice()
     {
         // The second phone must get its own call, not have both land on the first.
-        Phone *a = online(account(1019)), *b = online(account(1019)), *c = online(account(1020));
+        Phone *a = online(account(1119)), *b = online(account(1119)), *c = online(account(1120));
         QVERIFY(a && b && c);
-        QVERIFY(c->dial("1019"));
+        QVERIFY(c->dial("1119"));
         QTRY_COMPARE(a->callState(), Call::Incoming);
         QTRY_COMPARE(b->callState(), Call::Incoming);
         b->answer();
@@ -307,7 +307,7 @@ private Q_SLOTS:
             m.load();
             QCOMPARE(m.visiblePhones().size(), 1);
             m.setMultiMode(true);
-            const auto r = m.addPhones({account(1001), account(1002), account(1003), account(1001)});
+            const auto r = m.addPhones({account(1101), account(1102), account(1103), account(1101)});
             QCOMPARE(r.added, 3);
             QCOMPARE(r.duplicates, 1);
             QCOMPARE(m.phones().size(), 3); // the blank phone was replaced
@@ -329,7 +329,7 @@ private Q_SLOTS:
         PhoneManager again(engine, dir.path());
         again.load();
         QCOMPARE(again.phones().size(), BLIPSIP_MAX_PHONES);
-        QCOMPARE(again.phones()[0]->config().secret, QString("test1001"));
+        QCOMPARE(again.phones()[0]->config().secret, QString("test1101"));
     }
 
     void manyPhones()

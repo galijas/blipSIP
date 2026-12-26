@@ -31,6 +31,7 @@ public:
     struct AddResult { int added = 0; int duplicates = 0; int overLimit = 0; };
     AddResult addPhones(const QList<PhoneConfig> &configs);
     void removePhone(Phone *phone);
+    void removeAll(); // leaves one phone that isn't set up
     void updatePhone(Phone *phone, const PhoneConfig &config);
 
     // Call after the user agrees to it, in response to keychainUnavailable().

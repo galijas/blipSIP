@@ -170,6 +170,24 @@ void PhoneManager::removePhone(Phone *phone)
     phone->deleteLater();
 }
 
+void PhoneManager::removeAll()
+{
+    const QList<Phone *> removed = m_phones;
+    m_phones.clear();
+    m_waitingForSecret.clear();
+    if (!m_plainText) {
+        for (Phone *p : removed)
+            if (p->config().isConfigured())
+                m_secrets.remove(p->config().id);
+    }
+    m_engine->setSelected(create(PhoneConfig::create()));
+    applyEnabled();
+    save();
+    Q_EMIT phonesChanged(); // the UI drops the removed phones' cards here
+    for (Phone *p : removed)
+        p->deleteLater();
+}
+
 void PhoneManager::updatePhone(Phone *phone, const PhoneConfig &config)
 {
     const bool secretChanged = config.secret != phone->config().secret;

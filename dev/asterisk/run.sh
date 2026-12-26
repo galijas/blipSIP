@@ -3,6 +3,7 @@
 #   run.sh          start in the foreground (Ctrl+C to stop)
 #   run.sh start    start in the background
 #   run.sh stop     stop it
+#   run.sh reload   apply changed settings while it runs
 #   run.sh cli ...  run a console command, e.g. run.sh cli pjsip show contacts
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,17 +40,19 @@ if [ ! -f "$run/keys/server.pem" ]; then
     -keyout "$run/keys/server.key" -out "$run/keys/server.pem" 2>/dev/null
 fi
 
-# Test phones 1001-1030, and 2001-2128 for the load test. Secret: "test<extension>".
+# 1001-1030 are for trying things by hand, 1101-1130 and 2001-2128 for the automated tests. Secret: "test<extension>".
 {
   sed "s#@KEYS@#$run/keys#" "$here/pjsip.conf.in"
-  for ext in $(seq 1001 1030) $(seq 2001 2128); do
+  for ext in $(seq 1001 1030) $(seq 1101 1130) $(seq 2001 2128); do
     printf '\n[%s](phone)\nauth=%s\naors=%s\ncallerid="Test %s" <%s>\n' $ext $ext $ext $ext $ext
     printf '[%s](login)\nusername=%s\npassword=test%s\n' $ext $ext $ext
     printf '[%s](single)\n' $ext
   done
 } > "$run/etc/pjsip.conf"
 
-if [ "${1:-fg}" = start ]; then
+if [ "${1:-fg}" = reload ]; then
+  exec "$asterisk" -C "$conf" -rx "core reload"
+elif [ "${1:-fg}" = start ]; then
   "$asterisk" -C "$conf"
   for _ in $(seq 50); do [ -S "$run/sock/asterisk.ctl" ] && break; sleep 0.1; done
   "$asterisk" -C "$conf" -rx "core waitfullybooted"

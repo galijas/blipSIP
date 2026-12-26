@@ -10,9 +10,11 @@
 
 #include <QFile>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QToolButton>
 
 using Call = Phone::CallState;
@@ -79,10 +81,10 @@ private Q_SLOTS:
         QFile csv(dir.filePath("phones.csv"));
         QVERIFY(csv.open(QIODevice::WriteOnly));
         csv.write("display_name,address,port,username,secret,transport\n");
-        for (int i = 1021; i <= 1027; ++i)
+        for (int i = 1121; i <= 1127; ++i)
             csv.write(QString("Desk %1,127.0.0.1,5060,%1,test%1,udp\n").arg(i).toUtf8());
-        csv.write("A very long display name with a wrong secret,127.0.0.1,,1028,bad,tcp\n");
-        csv.write("Broken,127.0.0.1,abc,1029,x,sctp\n");
+        csv.write("A very long display name with a wrong secret,127.0.0.1,,1128,bad,tcp\n");
+        csv.write("Broken,127.0.0.1,abc,1129,x,sctp\n");
         csv.close();
         ImportDialog import(&m, &w);
         import.show();
@@ -107,7 +109,7 @@ private Q_SLOTS:
         QCOMPARE(line->text(), QString("12*"));
         p[1]->setMicMuted(true);
 
-        QVERIFY(p[4]->dial("1024"));
+        QVERIFY(p[4]->dial("1124"));
         QTRY_COMPARE(p[3]->callState(), Call::Incoming);
         QTest::qWait(1100);
         shot(&w, "3-multiple");
@@ -141,6 +143,41 @@ private Q_SLOTS:
         shot(&settings, "5-settings");
         QVERIFY(settings.config().sameAccount(p[1]->config())); // untouched = unchanged
         settings.close();
+
+        // Remove all: cancelling keeps everything, confirming works even mid-call.
+        m.setMultiMode(true);
+        QTRY_VERIFY_WITH_TIMEOUT(p[0]->isRegistered(), 8000);
+        QVERIFY(p[0]->dial("601"));
+        QTRY_VERIFY(p[0]->hasMedia());
+        QToolButton *trash = nullptr;
+        for (QToolButton *b : w.findChildren<QToolButton *>())
+            if (b->toolTip() == "Remove all phones")
+                trash = b;
+        QVERIFY(trash && trash->isVisible() && trash->isEnabled());
+        auto answerWith = [&](const QString &label) {
+            QTimer::singleShot(100, &w, [label] {
+                auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                if (!box)
+                    return;
+                for (QAbstractButton *b : box->buttons())
+                    if (b->text().remove('&') == label)
+                        return b->click();
+                box->reject();
+            });
+            QTest::mouseClick(trash, Qt::LeftButton);
+        };
+        answerWith("Cancel");
+        QCOMPARE(m.phones().size(), 7);
+        shot(&w, "6-before-remove-all");
+        answerWith("Remove all");
+        QCOMPARE(m.phones().size(), 1);
+        QVERIFY(!m.phones()[0]->config().isConfigured());
+        QCOMPARE(m.selected(), m.phones()[0]);
+        QTest::qWait(100);
+        QVERIFY(!trash->isEnabled());
+        QFile saved(dir.filePath("blipsip.json"));
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QVERIFY(!saved.readAll().contains("test112")); // secrets are gone from disk too
         engine.shutdown();
     }
 };

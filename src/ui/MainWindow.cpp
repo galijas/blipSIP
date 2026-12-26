@@ -37,6 +37,7 @@ MainWindow::MainWindow(PhoneManager *manager) : m_manager(manager)
     m_mode = barButton("Switch mode");
     m_add = barButton("Add a phone");
     m_addMany = barButton("Add multiple phones from a .csv file");
+    m_removeAll = barButton("Remove all phones");
     m_settings = barButton("Phone settings");
     m_count = new QLabel;
 
@@ -48,6 +49,8 @@ MainWindow::MainWindow(PhoneManager *manager) : m_manager(manager)
     bar->addWidget(m_addMany);
     bar->addStretch();
     bar->addWidget(m_count);
+    bar->addSpacing(6);
+    bar->addWidget(m_removeAll);
     bar->addWidget(m_settings);
 
     m_notice = new QLabel;
@@ -83,6 +86,7 @@ MainWindow::MainWindow(PhoneManager *manager) : m_manager(manager)
         }
     });
     connect(m_addMany, &QToolButton::clicked, this, [this] { ImportDialog(m_manager, this).exec(); });
+    connect(m_removeAll, &QToolButton::clicked, this, &MainWindow::removeAll);
     connect(manager, &PhoneManager::phonesChanged, this, &MainWindow::rebuild);
     connect(manager, &PhoneManager::selectedChanged, this, &MainWindow::updateCards);
     connect(manager, &PhoneManager::warning, this, &MainWindow::showNotice);
@@ -107,6 +111,7 @@ void MainWindow::updateIcons()
     m_mode->setToolTip(multi ? "Switch to a single phone" : "Switch to multiple phones");
     m_mode->setAccessibleName(m_mode->toolTip());
     m_add->setIcon(icon(Icon::Plus, text));
+    m_removeAll->setIcon(icon(Icon::Trash, text));
     m_addMany->setIcon(icon(Icon::ThreePlus, text));
     m_settings->setIcon(icon(Icon::Gear, text));
 }
@@ -154,6 +159,7 @@ void MainWindow::rebuild()
     m_add->setVisible(multi);
     m_addMany->setVisible(multi);
     m_count->setVisible(multi);
+    m_removeAll->setVisible(multi);
     m_settings->setVisible(!multi);
     updateIcons();
     updateCards();
@@ -190,6 +196,8 @@ void MainWindow::updateFull()
         online += p->isRegistered();
     m_count->setText(QString("%1 of %2 online").arg(online).arg(m_manager->phones().size()));
     m_add->setEnabled(!m_manager->isFull());
+    const QList<Phone *> all = m_manager->phones();
+    m_removeAll->setEnabled(all.size() > 1 || (all.size() == 1 && all[0]->config().isConfigured()));
     m_settings->setEnabled(m_manager->selected() && !m_manager->selected()->inCall());
 }
 
@@ -230,6 +238,24 @@ void MainWindow::removePhone(Phone *phone)
         return;
     if (m_manager->phones().contains(phone))
         m_manager->removePhone(phone);
+}
+
+void MainWindow::removeAll()
+{
+    int calls = 0;
+    for (Phone *p : m_manager->phones())
+        calls += p->inCall();
+    const auto count = m_manager->phones().size();
+    QMessageBox box(QMessageBox::Warning, "Remove all phones?",
+                    count == 1 ? QString("Remove the phone and its settings?")
+                               : QString("Remove all %1 phones and their settings?").arg(count),
+                    QMessageBox::NoButton, this);
+    box.setInformativeText(calls ? QString("This ends any calls and can't be undone.") : QString("This can't be undone."));
+    auto *yes = box.addButton("Remove all", QMessageBox::DestructiveRole);
+    box.setDefaultButton(box.addButton(QMessageBox::Cancel));
+    box.exec();
+    if (box.clickedButton() == yes)
+        m_manager->removeAll();
 }
 
 void MainWindow::askPlainText(const QString &reason)

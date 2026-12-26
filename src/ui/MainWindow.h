@@ -23,6 +23,7 @@ private:
     void toggleMode();
     void openSettings(Phone *phone);
     void removePhone(Phone *phone);
+    void removeAll();
     void showNotice(const QString &text);
     void askPlainText(const QString &reason);
     void changeEvent(QEvent *event) override;
@@ -32,7 +33,7 @@ private:
     QSize m_multiSize;
     bool m_shownMulti = false;
 
-    QToolButton *m_mode, *m_add, *m_addMany, *m_settings;
+    QToolButton *m_mode, *m_add, *m_addMany, *m_removeAll, *m_settings;
     QLabel *m_count;
     QLabel *m_notice;
     QScrollArea *m_scroll;

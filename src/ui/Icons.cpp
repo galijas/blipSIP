@@ -30,7 +30,8 @@ static const char *shape(Icon which)
     case Icon::HangUp:
         return "<path fill='COLOR' d='M2.500 14.500c0-3.500 4.500-6 9.500-6s9.500 2.500 9.500 6v2l-5 1-1.200-3.300a13 13 0 0 0-6.600 0L7.500 17.500l-5-1z'/>";
     case Icon::Close: return "<path d='M6 6l12 12M18 6 6 18'/>";
-    case Icon::Backspace: return "<path d='M8.500 5H21v14H8.500L2.500 12zM12 9.500l5 5M17 9.500l-5 5'/>";
+    case Icon::Trash:
+        return "<path d='M4 6.5h16M9 6.5V4h6v2.500M6 6.500l1 14h10l1-14M10 10.500v6M14 10.500v6'/>";
     }
     return "";
 }
