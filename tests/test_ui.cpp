@@ -104,6 +104,17 @@ private Q_SLOTS:
             QTRY_VERIFY_WITH_TIMEOUT(p[i]->isRegistered(), 8000);
         QTRY_COMPARE(p[7]->regState(), Phone::RegState::Failed);
 
+        // The numpad types digits with Num Lock on or off; ordinary arrows still move the cursor.
+        auto *field = card(w, p[0])->findChild<QLineEdit *>();
+        for (Qt::Key k : {Qt::Key_Insert, Qt::Key_End, Qt::Key_Down, Qt::Key_PageDown, Qt::Key_Left, Qt::Key_Clear,
+                          Qt::Key_Right, Qt::Key_Home, Qt::Key_Up, Qt::Key_PageUp})
+            QTest::keyClick(field, k, Qt::KeypadModifier);
+        QTest::keyClick(field, '5', Qt::KeypadModifier);
+        QCOMPARE(field->text(), QString("01234567895"));
+        QTest::keyClick(field, Qt::Key_Home);
+        QCOMPARE(field->cursorPosition(), 0);
+        field->clear();
+
         // Typing a number and pressing Enter calls from that phone and selects it.
         type(card(w, p[2]), "601", Qt::Key_Return);
         type(card(w, p[1]), "600", Qt::Key_Return);

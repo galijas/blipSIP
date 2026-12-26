@@ -23,6 +23,31 @@ QToolButton *flatButton(const QString &tip)
     return b;
 }
 
+// The digit on a numpad key pressed with Num Lock off, which arrives as Home, Up and so on.
+// WSL reports Num Lock as off even when it is on, and nobody navigates a phone number this way.
+QChar numpadDigit(const QKeyEvent *key)
+{
+#ifndef Q_OS_MACOS // there the ordinary arrow keys count as keypad keys too
+    if (key->modifiers() == Qt::KeypadModifier) {
+        switch (key->key()) {
+        case Qt::Key_Insert: return '0';
+        case Qt::Key_End: return '1';
+        case Qt::Key_Down: return '2';
+        case Qt::Key_PageDown: return '3';
+        case Qt::Key_Left: return '4';
+        case Qt::Key_Clear: return '5';
+        case Qt::Key_Right: return '6';
+        case Qt::Key_Home: return '7';
+        case Qt::Key_Up: return '8';
+        case Qt::Key_PageUp: return '9';
+        }
+    }
+#else
+    Q_UNUSED(key);
+#endif
+    return {};
+}
+
 void setElided(QLabel *label, const QString &text, int width)
 {
     label->setText(label->fontMetrics().elidedText(text, Qt::ElideRight, width));
@@ -292,6 +317,10 @@ bool PhoneCard::eventFilter(QObject *watched, QEvent *event)
         }
         if (key->key() == Qt::Key_Escape && m_phone->inCall()) {
             m_phone->hangup();
+            return true;
+        }
+        if (const QChar digit = numpadDigit(key); !digit.isNull()) {
+            press(digit);
             return true;
         }
         if (m_phone->inCall() && key->text().size() == 1 && QString("0123456789*#").contains(key->text())) {
