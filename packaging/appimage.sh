@@ -26,4 +26,6 @@ export EXTRA_PLATFORM_PLUGINS EXTRA_QT_MODULES=waylandcompositor QMAKE="${QMAKE:
 ./linuxdeploy --appdir AppDir --plugin qt -d AppDir/usr/share/applications/blipsip.desktop
 # The system's libsecret, which saves passwords, needs the system's own GLib.
 rm -f AppDir/usr/lib/lib{glib-2.0,gobject-2.0,gio-2.0,gmodule-2.0,mount,blkid,selinux}.so*
+# Qt needs this small library, and some distributions don't install it by default.
+cp -L "$(ldconfig -p | awk '/libOpenGL\.so\.0.*x86-64/{print $NF; exit}')" AppDir/usr/lib/libOpenGL.so.0
 ./appimagetool --runtime-file runtime AppDir "$out/blipSIP-$version-x86_64.AppImage"
